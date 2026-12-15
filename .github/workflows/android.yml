@@ -10,6 +10,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Extract Android project
+        run: |
+          unzip -o Kingdom_Bot_Mobile_v1.0.0_Full_Project.zip -d .
+          test -f settings.gradle
+          test -f controller/build.gradle
+          test -f receiver/build.gradle
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -18,8 +24,10 @@ jobs:
         with:
           gradle-version: '8.9'
       - uses: android-actions/setup-android@v3
-      - run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
-      - run: gradle --no-daemon assembleDebug
+      - name: Install Android SDK
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: Build controller and receiver APKs
+        run: gradle --no-daemon assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: kingdom-bot-controller-debug
