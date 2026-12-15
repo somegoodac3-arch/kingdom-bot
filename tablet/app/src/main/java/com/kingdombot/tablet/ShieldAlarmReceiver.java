@@ -1,6 +1,5 @@
 package com.kingdombot.tablet;
 
-import android.app.BroadcastReceiver;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.BroadcastReceiver;
