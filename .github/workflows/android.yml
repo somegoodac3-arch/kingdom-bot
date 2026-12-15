@@ -38,8 +38,8 @@ jobs:
                   maven { url = uri("https://maven-central-asia.storage-download.googleapis.com/maven2/") }
               }
           }
-          allprojects {
-              repositories {
+          settingsEvaluated { settings ->
+              settings.dependencyResolutionManagement.repositories {
                   maven { url = uri("https://maven-central-asia.storage-download.googleapis.com/maven2/") }
               }
           }
