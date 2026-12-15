@@ -76,7 +76,9 @@ public class MainActivity extends Activity {
         module("Quests", "Persistent quest checklist", () -> openChecklist("Quests", QUESTS));
         module("Guild", "Persistent guild activity checklist", () -> openChecklist("Guild", GUILD));
         module("Shields", "Shield safety checklist and expiry note", this::openShield);
-        module("Macros", "Create and save a macro plan (manual approval; no automatic taps yet)", this::openMacro);
+        module("Macros", "Save coordinate taps for visible-screen execution", this::openMacro);
+        addButton("RUN SAVED VISIBLE-SCREEN MACRO", this::confirmRunMacro);
+        addButton("STOP MACRO", () -> { MacroAccessibilityService.stop(); status.setText("Macro stop requested."); });
         module("OCR Scanner", "OCR engine is not installed in this build", this::showOcrStatus);
         module("AI Commander", "Offline suggestions based on OCR text", this::showAiStatus);
         heading("UPDATES");
@@ -132,11 +134,18 @@ public class MainActivity extends Activity {
         EditText steps = new EditText(this); steps.setMinLines(4); steps.setGravity(48); steps.setHint("Example:\n1. Open the resource screen\n2. Tap Collect\n3. Wait 1000 ms");
         steps.setText(prefs.getString("macro_plan",""));
         new AlertDialog.Builder(this).setTitle("Macro plan")
-            .setMessage("Save a sequence for reference. This does not execute taps; game actions must remain visible and user-approved.")
+            .setMessage("Enter screen coordinates as x,y (one tap per line). Save, enable Kingdom Bot in Accessibility settings, then press RUN and confirm. Keep Lords Mobile visible.")
             .setView(steps).setPositiveButton("SAVE PLAN",(d,w)->{
                 prefs.edit().putString("macro_plan",steps.getText().toString()).apply();
                 Toast.makeText(this,"Macro plan saved",Toast.LENGTH_SHORT).show();
-            }).setNegativeButton("CANCEL",null).show();
+            }).setNeutralButton("ENABLE ACCESSIBILITY",(d,w)->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))
+            .setNegativeButton("CANCEL",null).show();
+    }
+    private void confirmRunMacro() {
+        String plan=prefs.getString("macro_plan","");
+        if(plan.trim().isEmpty()) { Toast.makeText(this,"Save a coordinate macro first.",Toast.LENGTH_LONG).show(); return; }
+        if(!MacroAccessibilityService.isEnabled()) { new AlertDialog.Builder(this).setTitle("Enable Accessibility").setMessage("Enable Kingdom Bot in Android Accessibility settings, then return here.").setPositiveButton("OPEN SETTINGS",(d,w)->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))).setNegativeButton("CANCEL",null).show(); return; }
+        new AlertDialog.Builder(this).setTitle("Run macro?").setMessage("This will tap saved coordinates with "+actionDelay+" ms delay. Keep Lords Mobile visible. Start now?").setPositiveButton("RUN",(d,w)->{ boolean ok=MacroAccessibilityService.start(plan,actionDelay); Toast.makeText(this,ok?"Macro started":"No valid coordinates or macro already running.",Toast.LENGTH_LONG).show(); }).setNegativeButton("CANCEL",null).show();
     }
     private void showOcrStatus() {
         Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
