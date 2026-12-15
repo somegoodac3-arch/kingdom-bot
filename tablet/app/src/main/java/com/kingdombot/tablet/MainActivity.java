@@ -19,6 +19,7 @@ import com.google.mlkit.vision.text.TextRecognition;
 import com.google.mlkit.vision.text.TextRecognizer;
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
 import android.view.View;
+import android.view.WindowInsets;
 import android.widget.*;
 import android.content.SharedPreferences;
 import java.util.*;
@@ -46,6 +47,13 @@ public class MainActivity extends Activity {
         getWindow().setNavigationBarColor(Color.rgb(18,24,39));
         buildUi();
         findLordsApps();
+        requestNotificationPermission();
+    }
+
+    private void requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 5101);
+        }
     }
 
     private int dp(float v) { return (int)(v * getResources().getDisplayMetrics().density + .5f); }
@@ -53,6 +61,7 @@ public class MainActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(18),dp(24),dp(18),dp(28)); root.setBackgroundColor(Color.rgb(12,18,32));
+        if (Build.VERSION.SDK_INT >= 35) root.setOnApplyWindowInsetsListener((v,insets) -> { v.setPadding(dp(18),dp(24)+insets.getSystemWindowInsetTop(),dp(18),dp(28)+insets.getSystemWindowInsetBottom()); return insets; });
         scroll.addView(root); setContentView(scroll);
         TextView title = new TextView(this); title.setText("KINGDOM BOT"); title.setTextColor(Color.WHITE); title.setTextSize(27); title.setTypeface(null,Typeface.BOLD); root.addView(title);
         TextView sub = new TextView(this); sub.setText("TABLET COMMAND CENTER  •  Android 16"); sub.setTextColor(Color.rgb(153,174,205)); sub.setTextSize(12); sub.setPadding(0,dp(5),0,dp(18)); root.addView(sub);
@@ -79,14 +88,14 @@ public class MainActivity extends Activity {
         module("Macros", "Save coordinate taps for visible-screen execution", this::openMacro);
         addButton("RUN SAVED VISIBLE-SCREEN MACRO", this::confirmRunMacro);
         addButton("STOP MACRO", () -> { MacroAccessibilityService.stop(); status.setText("Macro stop requested."); });
-        module("OCR Scanner", "OCR engine is not installed in this build", this::showOcrStatus);
+        module("OCR Scanner", "On-device ML Kit OCR for selected screenshots", this::showOcrStatus);
         module("AI Commander", "Offline suggestions based on OCR text", this::showAiStatus);
         heading("UPDATES");
         addButton("CHECK FOR APK UPDATES", () -> openUrl("https://github.com/somegoodac3-arch/kingdom-bot/actions"));
         addButton("VIEW PROJECT / RELEASES", () -> openUrl("https://github.com/somegoodac3-arch/kingdom-bot/releases"));
         heading("IMPORTANT");
         TextView note = new TextView(this);
-        note.setText("This version adds working local checklists and saved macro plans. It does not yet read the game screen or automate taps. OnePlus App Cloner may keep its copy in a separate profile; open that clone from the app drawer.");
+        note.setText("This version supports Android 6 through Android 16. OCR reads screenshots you select. Macros tap only saved coordinates after your confirmation, while the target app is visible. OnePlus App Cloner may keep its copy in a separate profile; open that clone from the app drawer.");
         note.setTextColor(Color.rgb(190,201,220)); note.setTextSize(13); note.setPadding(dp(4),dp(4),dp(4),dp(10)); root.addView(note);
     }
     private void heading(String s) {
@@ -125,7 +134,9 @@ public class MainActivity extends Activity {
                     Intent alarm=new Intent(this,ShieldAlarmReceiver.class);
                     PendingIntent pi=PendingIntent.getBroadcast(this,7001,alarm,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
                     AlarmManager am=(AlarmManager)getSystemService(ALARM_SERVICE);
-                    if(Build.VERSION.SDK_INT>=23) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,when,pi); else am.setExact(AlarmManager.RTC_WAKEUP,when,pi);
+                    if (Build.VERSION.SDK_INT >= 31 && am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,when,pi);
+                    else if (Build.VERSION.SDK_INT >= 23) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,when,pi);
+                    else am.setExact(AlarmManager.RTC_WAKEUP,when,pi);
                     Toast.makeText(this,"Shield reminder scheduled",Toast.LENGTH_LONG).show();
                 } catch(Exception e) { Toast.makeText(this,"Enter 1 to 10080 minutes.",Toast.LENGTH_LONG).show(); }
             }).setNegativeButton("CANCEL",null).show();
