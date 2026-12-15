@@ -2,6 +2,10 @@ package com.kingdombot.tablet;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.AlarmManager;
+import android.app.PendingIntent;
+import android.os.Build;
+import android.provider.Settings;
 import android.os.Bundle;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -108,12 +112,20 @@ public class MainActivity extends Activity {
         dialog.show();
     }
     private void openShield() {
-        EditText note = new EditText(this); note.setText(prefs.getString("shield_note","")); note.setHint("Example: Shield expires at 21:30");
-        new AlertDialog.Builder(this).setTitle("Shield tracker")
-            .setMessage("Record your shield expiry reminder. This version stores a note; it does not send background notifications.")
-            .setView(note).setPositiveButton("SAVE",(d,w)->{
-                prefs.edit().putString("shield_note",note.getText().toString()).apply();
-                Toast.makeText(this,"Shield note saved",Toast.LENGTH_SHORT).show();
+        EditText minutes = new EditText(this); minutes.setInputType(2); minutes.setHint("Minutes until shield expires");
+        new AlertDialog.Builder(this).setTitle("Shield expiry reminder")
+            .setMessage("Set a local notification reminder.")
+            .setView(minutes).setPositiveButton("SET REMINDER",(d,w)->{
+                try {
+                    int mins=Integer.parseInt(minutes.getText().toString().trim());
+                    if(mins<1 || mins>10080) throw new IllegalArgumentException();
+                    long when=System.currentTimeMillis()+mins*60000L;
+                    Intent alarm=new Intent(this,ShieldAlarmReceiver.class);
+                    PendingIntent pi=PendingIntent.getBroadcast(this,7001,alarm,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+                    AlarmManager am=(AlarmManager)getSystemService(ALARM_SERVICE);
+                    if(Build.VERSION.SDK_INT>=23) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,when,pi); else am.setExact(AlarmManager.RTC_WAKEUP,when,pi);
+                    Toast.makeText(this,"Shield reminder scheduled",Toast.LENGTH_LONG).show();
+                } catch(Exception e) { Toast.makeText(this,"Enter 1 to 10080 minutes.",Toast.LENGTH_LONG).show(); }
             }).setNegativeButton("CANCEL",null).show();
     }
     private void openMacro() {
