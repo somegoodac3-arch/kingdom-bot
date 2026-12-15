@@ -9,6 +9,11 @@ import android.content.pm.ResolveInfo;
 import android.graphics.Typeface;
 import android.graphics.Color;
 import android.net.Uri;
+import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.text.Text;
+import com.google.mlkit.vision.text.TextRecognition;
+import com.google.mlkit.vision.text.TextRecognizer;
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
 import android.view.View;
 import android.widget.*;
 import android.content.SharedPreferences;
@@ -20,6 +25,7 @@ public class MainActivity extends Activity {
     private final List<ResolveInfo> lordsApps = new ArrayList<>();
     private SharedPreferences prefs;
     private int actionDelay = 1000;
+    private static final int PICK_OCR_IMAGE = 4102;
 
     private static final String[] KINGDOM = {"Collect available resources", "Check construction queue", "Check research queue", "Review building upgrades", "Check resource production"};
     private static final String[] TROOPS = {"Check troop training queue", "Review hospital capacity", "Check infirmary wounded", "Review army composition", "Check familiar training"};
@@ -121,9 +127,32 @@ public class MainActivity extends Activity {
             }).setNegativeButton("CANCEL",null).show();
     }
     private void showOcrStatus() {
-        new AlertDialog.Builder(this).setTitle("OCR Scanner")
-            .setMessage("OCR is not connected yet. The next implementation step is adding on-device text recognition and a user-selected screenshot flow.")
-            .setPositiveButton("OK",null).show();
+        Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
+        pick.setType("image/*");
+        pick.addCategory(Intent.CATEGORY_OPENABLE);
+        startActivityForResult(Intent.createChooser(pick,"Choose a game screenshot"),PICK_OCR_IMAGE);
+    }
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
+        super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode==PICK_OCR_IMAGE && resultCode==RESULT_OK && data!=null && data.getData()!=null) {
+            try {
+                InputImage image=InputImage.fromFilePath(this,data.getData());
+                TextRecognizer recognizer=TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+                status.setText("Reading screenshot with on-device OCR...");
+                recognizer.process(image).addOnSuccessListener(result -> {
+                    StringBuilder out=new StringBuilder();
+                    for(Text.TextBlock block:result.getTextBlocks()) out.append(block.getText()).append("\n\n");
+                    String found=out.toString().trim();
+                    if(found.isEmpty()) found="No readable text found.";
+                    new AlertDialog.Builder(this).setTitle("OCR result").setMessage(found).setPositiveButton("CLOSE",null).setNeutralButton("COPY",(d,w)->{
+                        android.content.ClipboardManager cb=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+                        cb.setPrimaryClip(android.content.ClipData.newPlainText("OCR text",found));
+                        Toast.makeText(this,"OCR text copied",Toast.LENGTH_SHORT).show();
+                    }).show();
+                    status.setText("Screenshot OCR complete.");
+                }).addOnFailureListener(error -> Toast.makeText(this,"OCR failed: "+error.getMessage(),Toast.LENGTH_LONG).show()).addOnCompleteListener(task -> recognizer.close());
+            } catch(Exception e) { Toast.makeText(this,"Could not read image: "+e.getMessage(),Toast.LENGTH_LONG).show(); }
+        }
     }
     private void showAiStatus() {
         new AlertDialog.Builder(this).setTitle("AI Commander")
