@@ -16,6 +16,12 @@ jobs:
           test -f settings.gradle
           test -f controller/build.gradle
           test -f receiver/build.gradle
+      - name: Patch missing screen-capture imports
+        run: |
+          FILE=controller/src/main/java/com/kingdombot/controller/MainActivity.java
+          grep -q '^package com.kingdombot.controller;' "$FILE"
+          grep -q 'import android.media.projection.MediaProjection;' "$FILE" || sed -i '/^package com.kingdombot.controller;/a import android.media.projection.MediaProjection;' "$FILE"
+          grep -q 'import android.media.projection.MediaProjectionManager;' "$FILE" || sed -i '/^package com.kingdombot.controller;/a import android.media.projection.MediaProjectionManager;' "$FILE"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
