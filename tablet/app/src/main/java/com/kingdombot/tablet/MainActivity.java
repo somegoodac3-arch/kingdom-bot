@@ -21,6 +21,13 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private int actionDelay = 1000;
 
+    private static final String[] KINGDOM = {"Collect available resources", "Check construction queue", "Check research queue", "Review building upgrades", "Check resource production"};
+    private static final String[] TROOPS = {"Check troop training queue", "Review hospital capacity", "Check infirmary wounded", "Review army composition", "Check familiar training"};
+    private static final String[] QUESTS = {"Complete admin quests", "Complete guild quests", "Complete VIP quests", "Check daily quests", "Claim available rewards"};
+    private static final String[] GUILD = {"Check guild gifts", "Review guild help requests", "Check guild fest tasks", "Review guild event schedule", "Send a guild message"};
+    private static final String[] SHIELDS = {"Check current shield status", "Record shield expiry time", "Prepare next shield", "Verify shield before logging off"};
+    private static final String[] MACROS = {"Open Lords Mobile manually", "Keep the game visible while testing", "Confirm each action before running", "Use the saved action delay"};
+    
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         prefs = getSharedPreferences("kingdom_bot", MODE_PRIVATE);
@@ -47,27 +54,27 @@ public class MainActivity extends Activity {
         heading("AUTOMATION SETTINGS");
         delayLabel = new TextView(this); delayLabel.setText("Delay between actions: "+actionDelay+" ms"); delayLabel.setTextColor(Color.WHITE); delayLabel.setTextSize(15); root.addView(delayLabel);
         SeekBar delay = new SeekBar(this); delay.setMax(5000); delay.setProgress(actionDelay); root.addView(delay);
-        TextView hint = new TextView(this); hint.setText("Default: 1000 ms (1 second). This saves the preferred delay for future approved macros; it does not itself run game actions."); hint.setTextColor(Color.rgb(170,185,207)); hint.setTextSize(12); hint.setPadding(0,dp(4),0,dp(8)); root.addView(hint);
+        TextView hint = new TextView(this); hint.setText("Saved delay preference for future approved, visible-screen macros. It does not run taps by itself."); hint.setTextColor(Color.rgb(170,185,207)); hint.setTextSize(12); hint.setPadding(0,dp(4),0,dp(8)); root.addView(hint);
         delay.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             public void onProgressChanged(SeekBar s,int value,boolean user) { actionDelay=Math.max(100,value); delayLabel.setText("Delay between actions: "+actionDelay+" ms"); }
             public void onStartTrackingTouch(SeekBar s) {}
             public void onStopTrackingTouch(SeekBar s) { prefs.edit().putInt("action_delay_ms",actionDelay).apply(); }
         });
         heading("COMMAND MODULES");
-        module("Kingdom", "Buildings, resources and collection tracking");
-        module("Troops", "Army notes and training checklist");
-        module("Quests", "Mission checklist and progress notes");
-        module("Guild", "Guild activity and reminders");
-        module("Shields", "Create a shield expiry reminder");
-        module("Macros", "Delay preference saved; actual game actions still need an approved macro and visible screen");
-        module("OCR Scanner", "OCR automation is not yet implemented in this starter build");
-        module("AI Commander", "AI command execution is not yet implemented in this starter build");
+        module("Kingdom", "Persistent building and resource checklist", () -> openChecklist("Kingdom", KINGDOM));
+        module("Troops", "Persistent army and training checklist", () -> openChecklist("Troops", TROOPS));
+        module("Quests", "Persistent quest checklist", () -> openChecklist("Quests", QUESTS));
+        module("Guild", "Persistent guild activity checklist", () -> openChecklist("Guild", GUILD));
+        module("Shields", "Shield safety checklist and expiry note", this::openShield);
+        module("Macros", "Create and save a macro plan (manual approval; no automatic taps yet)", this::openMacro);
+        module("OCR Scanner", "OCR engine is not installed in this build", this::showOcrStatus);
+        module("AI Commander", "AI service is not connected in this build", this::showAiStatus);
         heading("UPDATES");
         addButton("CHECK FOR APK UPDATES", () -> openUrl("https://github.com/somegoodac3-arch/kingdom-bot/actions"));
         addButton("VIEW PROJECT / RELEASES", () -> openUrl("https://github.com/somegoodac3-arch/kingdom-bot/releases"));
         heading("IMPORTANT");
         TextView note = new TextView(this);
-        note.setText("OnePlus App Cloner may keep the clone in a separate profile that ordinary Android apps cannot query or launch. Use the OnePlus clone icon in the app drawer. This app cannot embed the game or guarantee invisible background automation of two game copies.");
+        note.setText("This version adds working local checklists and saved macro plans. It does not yet read the game screen or automate taps. OnePlus App Cloner may keep its copy in a separate profile; open that clone from the app drawer.");
         note.setTextColor(Color.rgb(190,201,220)); note.setTextSize(13); note.setPadding(dp(4),dp(4),dp(4),dp(10)); root.addView(note);
     }
     private void heading(String s) {
@@ -77,9 +84,51 @@ public class MainActivity extends Activity {
         Button b = new Button(this); b.setText(label); b.setAllCaps(false); b.setTextSize(14); b.setTextColor(Color.WHITE); b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(38,76,125)));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1,dp(54)); p.bottomMargin=dp(9); root.addView(b,p); b.setOnClickListener(v -> action.run());
     }
-    private void module(String name, String desc) {
-        TextView t = new TextView(this); t.setText(name+"\n"+desc); t.setTextColor(Color.WHITE); t.setTextSize(15); t.setPadding(dp(14),dp(13),dp(14),dp(13)); t.setBackgroundColor(Color.rgb(27,37,56));
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1,-2); p.bottomMargin=dp(8); root.addView(t,p);
+    private void module(String name, String desc, Runnable action) {
+        TextView t = new TextView(this); t.setText(name+"\n"+desc+"\n\nTAP TO OPEN  ›"); t.setTextColor(Color.WHITE); t.setTextSize(15); t.setPadding(dp(14),dp(13),dp(14),dp(13)); t.setBackgroundColor(Color.rgb(27,37,56));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1,-2); p.bottomMargin=dp(8); root.addView(t,p); t.setOnClickListener(v -> action.run());
+    }
+    private void openChecklist(String name, String[] tasks) {
+        boolean[] checked = new boolean[tasks.length];
+        for (int i=0;i<tasks.length;i++) checked[i]=prefs.getBoolean("task_"+name+"_"+i,false);
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(name+" checklist")
+            .setMultiChoiceItems(tasks,checked,(d,which,isChecked)->prefs.edit().putBoolean("task_"+name+"_"+which,isChecked).apply())
+            .setPositiveButton("DONE",null)
+            .setNeutralButton("RESET", (d,w)->{
+                SharedPreferences.Editor e=prefs.edit();
+                for(int i=0;i<tasks.length;i++) e.remove("task_"+name+"_"+i);
+                e.apply(); openChecklist(name,tasks);
+            }).create();
+        dialog.show();
+    }
+    private void openShield() {
+        EditText note = new EditText(this); note.setText(prefs.getString("shield_note","")); note.setHint("Example: Shield expires at 21:30");
+        new AlertDialog.Builder(this).setTitle("Shield tracker")
+            .setMessage("Record your shield expiry reminder. This version stores a note; it does not send background notifications.")
+            .setView(note).setPositiveButton("SAVE",(d,w)->{
+                prefs.edit().putString("shield_note",note.getText().toString()).apply();
+                Toast.makeText(this,"Shield note saved",Toast.LENGTH_SHORT).show();
+            }).setNegativeButton("CANCEL",null).show();
+    }
+    private void openMacro() {
+        EditText steps = new EditText(this); steps.setMinLines(4); steps.setGravity(48); steps.setHint("Example:\n1. Open the resource screen\n2. Tap Collect\n3. Wait 1000 ms");
+        steps.setText(prefs.getString("macro_plan",""));
+        new AlertDialog.Builder(this).setTitle("Macro plan")
+            .setMessage("Save a sequence for reference. This does not execute taps; game actions must remain visible and user-approved.")
+            .setView(steps).setPositiveButton("SAVE PLAN",(d,w)->{
+                prefs.edit().putString("macro_plan",steps.getText().toString()).apply();
+                Toast.makeText(this,"Macro plan saved",Toast.LENGTH_SHORT).show();
+            }).setNegativeButton("CANCEL",null).show();
+    }
+    private void showOcrStatus() {
+        new AlertDialog.Builder(this).setTitle("OCR Scanner")
+            .setMessage("OCR is not connected yet. The next implementation step is adding on-device text recognition and a user-selected screenshot flow.")
+            .setPositiveButton("OK",null).show();
+    }
+    private void showAiStatus() {
+        new AlertDialog.Builder(this).setTitle("AI Commander")
+            .setMessage("AI Commander is not connected yet. It will need an AI provider connection and should suggest actions for your approval rather than silently controlling the game.")
+            .setPositiveButton("OK",null).show();
     }
     private void findLordsApps() {
         lordsApps.clear();
