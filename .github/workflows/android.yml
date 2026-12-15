@@ -1,4 +1,4 @@
-name: Build Kingdom Bot APKs
+name: Build Kingdom Bot Tablet APK
 on:
   push:
     branches: [main]
@@ -6,22 +6,13 @@ on:
 permissions:
   contents: read
 jobs:
-  build:
+  build-tablet:
     runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: tablet
     steps:
       - uses: actions/checkout@v4
-      - name: Extract Android project
-        run: |
-          unzip -o Kingdom_Bot_Mobile_v1.0.0_Full_Project.zip -d .
-          test -f settings.gradle
-          test -f controller/build.gradle
-          test -f receiver/build.gradle
-      - name: Patch missing screen-capture imports
-        run: |
-          FILE=controller/src/main/java/com/kingdombot/controller/MainActivity.java
-          grep -q '^package com.kingdombot.controller;' "$FILE"
-          grep -q 'import android.media.projection.MediaProjection;' "$FILE" || sed -i '/^package com.kingdombot.controller;/a import android.media.projection.MediaProjection;' "$FILE"
-          grep -q 'import android.media.projection.MediaProjectionManager;' "$FILE" || sed -i '/^package com.kingdombot.controller;/a import android.media.projection.MediaProjectionManager;' "$FILE"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -35,30 +26,10 @@ jobs:
           accept-android-sdk-licenses: true
       - name: Install Android SDK
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
-      - name: Configure Asia-Pacific Maven Central mirror
-        run: |
-          mkdir -p "$HOME/.gradle/init.d"
-          cat > "$HOME/.gradle/init.d/maven-mirror.gradle" <<'EOF'
-          settingsEvaluated { settings ->
-              settings.pluginManagement.repositories {
-                  maven { url = uri("https://maven-central-asia.storage-download.googleapis.com/maven2/") }
-              }
-          }
-          settingsEvaluated { settings ->
-              settings.dependencyResolutionManagement.repositories {
-                  maven { url = uri("https://maven-central-asia.storage-download.googleapis.com/maven2/") }
-              }
-          }
-          EOF
-      - name: Build controller and receiver APKs
+      - name: Build tablet APK
         run: gradle --no-daemon assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: kingdom-bot-controller-debug
-          path: controller/build/outputs/apk/debug/controller-debug.apk
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        with:
-          name: kingdom-bot-receiver-debug
-          path: receiver/build/outputs/apk/debug/receiver-debug.apk
+          name: kingdom-bot-tablet-debug
+          path: tablet/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
