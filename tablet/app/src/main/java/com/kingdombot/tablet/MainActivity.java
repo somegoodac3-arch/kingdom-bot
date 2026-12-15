@@ -78,7 +78,7 @@ public class MainActivity extends Activity {
         module("Shields", "Shield safety checklist and expiry note", this::openShield);
         module("Macros", "Create and save a macro plan (manual approval; no automatic taps yet)", this::openMacro);
         module("OCR Scanner", "OCR engine is not installed in this build", this::showOcrStatus);
-        module("AI Commander", "AI service is not connected in this build", this::showAiStatus);
+        module("AI Commander", "Offline suggestions based on OCR text", this::showAiStatus);
         heading("UPDATES");
         addButton("CHECK FOR APK UPDATES", () -> openUrl("https://github.com/somegoodac3-arch/kingdom-bot/actions"));
         addButton("VIEW PROJECT / RELEASES", () -> openUrl("https://github.com/somegoodac3-arch/kingdom-bot/releases"));
@@ -169,9 +169,20 @@ public class MainActivity extends Activity {
         }
     }
     private void showAiStatus() {
-        new AlertDialog.Builder(this).setTitle("AI Commander")
-            .setMessage("AI Commander is not connected yet. It will need an AI provider connection and should suggest actions for your approval rather than silently controlling the game.")
-            .setPositiveButton("OK",null).show();
+        String text=prefs.getString("last_ocr_text","");
+        String lower=text.toLowerCase(Locale.ROOT);
+        StringBuilder advice=new StringBuilder("Offline Commander suggestions\\n\\n");
+        if(text.isEmpty()) advice.append("Scan a screenshot first, then open AI Commander again.");
+        else {
+            if(lower.contains("food") || lower.contains("stone") || lower.contains("timber") || lower.contains("ore")) advice.append("- Resource screen: review production and collect available resources.\\n");
+            if(lower.contains("research") || lower.contains("academy")) advice.append("- Research screen: check the active research queue.\\n");
+            if(lower.contains("training") || lower.contains("barracks")) advice.append("- Troops screen: review training queue and hospital capacity.\\n");
+            if(lower.contains("guild")) advice.append("- Guild screen: check gifts and help requests.\\n");
+            if(lower.contains("shield")) advice.append("- Shield text found: verify expiry and set a reminder.\\n");
+            if(advice.toString().endsWith("\\n\\n")) advice.append("No known screen keywords matched. Review the OCR text manually.");
+            advice.append("\\n\\nRecognized text:\\n").append(text);
+        }
+        new AlertDialog.Builder(this).setTitle("AI Commander").setMessage(advice.toString()).setPositiveButton("OK",null).show();
     }
     private void findLordsApps() {
         lordsApps.clear();
