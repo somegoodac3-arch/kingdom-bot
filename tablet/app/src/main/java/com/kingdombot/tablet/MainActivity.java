@@ -156,9 +156,11 @@ public class MainActivity extends Activity {
                     for(Text.TextBlock block:result.getTextBlocks()) out.append(block.getText()).append("\n\n");
                     String found=out.toString().trim();
                     if(found.isEmpty()) found="No readable text found.";
-                    new AlertDialog.Builder(this).setTitle("OCR result").setMessage(found).setPositiveButton("CLOSE",null).setNeutralButton("COPY",(d,w)->{
+                    final String ocrText=found;
+                    prefs.edit().putString("last_ocr_text",ocrText).apply();
+                    new AlertDialog.Builder(this).setTitle("OCR result").setMessage(ocrText).setPositiveButton("CLOSE",null).setNeutralButton("COPY",(d,w)->{
                         android.content.ClipboardManager cb=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
-                        cb.setPrimaryClip(android.content.ClipData.newPlainText("OCR text",found));
+                        cb.setPrimaryClip(android.content.ClipData.newPlainText("OCR text",ocrText));
                         Toast.makeText(this,"OCR text copied",Toast.LENGTH_SHORT).show();
                     }).show();
                     status.setText("Screenshot OCR complete.");
