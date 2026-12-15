@@ -1,0 +1,51 @@
+package com.kingdombot.tablet;
+import android.accessibilityservice.AccessibilityService;
+import android.accessibilityservice.GestureDescription;
+import android.graphics.Path;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.accessibility.AccessibilityEvent;
+import android.widget.Toast;
+import java.util.ArrayList;
+import java.util.List;
+
+public class MacroAccessibilityService extends AccessibilityService {
+    private static MacroAccessibilityService instance;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final List<float[]> points = new ArrayList<>();
+    private boolean running;
+    private int index, delayMs = 1000;
+    @Override public void onServiceConnected() { super.onServiceConnected(); instance = this; }
+    @Override public void onAccessibilityEvent(AccessibilityEvent event) {}
+    @Override public void onInterrupt() { stopMacro(); }
+    @Override public void onDestroy() { stopMacro(); if (instance == this) instance = null; super.onDestroy(); }
+    public static boolean isEnabled() { return instance != null; }
+    public static boolean start(String plan, int delay) { return instance != null && instance.begin(plan, delay); }
+    public static void stop() { if (instance != null) instance.stopMacro(); }
+    private boolean begin(String plan, int delay) {
+        points.clear();
+        for (String line : plan.split("\\r?\\n")) {
+            String[] xy = line.trim().split(",");
+            if (xy.length != 2) continue;
+            try {
+                float x = Float.parseFloat(xy[0].trim()), y = Float.parseFloat(xy[1].trim());
+                if (x >= 0 && y >= 0 && x < getResources().getDisplayMetrics().widthPixels && y < getResources().getDisplayMetrics().heightPixels) points.add(new float[]{x,y});
+            } catch (NumberFormatException ignored) {}
+        }
+        if (points.isEmpty() || running) return false;
+        delayMs = Math.max(100, Math.min(delay, 10000)); index = 0; running = true;
+        tapNext(); return true;
+    }
+    private void tapNext() {
+        if (!running) return;
+        if (index >= points.size()) { running = false; Toast.makeText(this,"Macro finished",Toast.LENGTH_SHORT).show(); return; }
+        float[] p = points.get(index++);
+        Path path = new Path(); path.moveTo(p[0],p[1]);
+        GestureDescription gesture = new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(path,0,70)).build();
+        if (!dispatchGesture(gesture,new GestureResultCallback() {
+            @Override public void onCompleted(GestureDescription g) { if (running) handler.postDelayed(() -> tapNext(),delayMs); }
+            @Override public void onCancelled(GestureDescription g) { stopMacro(); }
+        },null)) stopMacro();
+    }
+    private void stopMacro() { running=false; handler.removeCallbacksAndMessages(null); }
+}
