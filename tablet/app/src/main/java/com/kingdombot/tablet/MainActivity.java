@@ -22,6 +22,9 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.widget.*;
 import android.content.SharedPreferences;
+import androidx.work.PeriodicWorkRequest;
+import androidx.work.WorkManager;
+import java.util.concurrent.TimeUnit;
 import java.util.*;
 
 public class MainActivity extends Activity {
@@ -31,6 +34,7 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private int actionDelay = 1000;
     private static final int PICK_OCR_IMAGE = 4102;
+    private static final int PICK_OCR_FOLDER = 4103;
 
     private static final String[] KINGDOM = {"Collect available resources", "Check construction queue", "Check research queue", "Review building upgrades", "Check resource production"};
     private static final String[] TROOPS = {"Check troop training queue", "Review hospital capacity", "Check infirmary wounded", "Review army composition", "Check familiar training"};
@@ -89,13 +93,15 @@ public class MainActivity extends Activity {
         addButton("RUN SAVED VISIBLE-SCREEN MACRO", this::confirmRunMacro);
         addButton("STOP MACRO", () -> { MacroAccessibilityService.stop(); status.setText("Macro stop requested."); });
         module("OCR Scanner", "On-device ML Kit OCR for selected screenshots", this::showOcrStatus);
+        addButton("ENABLE AUTO OCR FROM SCREENSHOT FOLDER", this::chooseAutoOcrFolder);
+        addButton("DISABLE AUTO OCR", () -> { WorkManager.getInstance(this).cancelUniqueWork("kingdom_auto_ocr"); prefs.edit().remove("auto_ocr_tree").apply(); status.setText("Automatic OCR stopped."); });
         module("AI Commander", "Offline suggestions based on OCR text", this::showAiStatus);
         heading("UPDATES");
         addButton("CHECK FOR APK UPDATES", () -> openUrl("https://github.com/somegoodac3-arch/kingdom-bot/actions"));
         addButton("VIEW PROJECT / RELEASES", () -> openUrl("https://github.com/somegoodac3-arch/kingdom-bot/releases"));
         heading("IMPORTANT");
         TextView note = new TextView(this);
-        note.setText("This version supports Android 6 through Android 16. OCR reads screenshots you select. Macros tap only saved coordinates after your confirmation, while the target app is visible. OnePlus App Cloner may keep its copy in a separate profile; open that clone from the app drawer.");
+        note.setText("This version supports Android 6 through Android 16. OCR can read selected screenshots or automatically scan a folder you choose about every 15 minutes while background work is allowed. Macros tap only saved coordinates after your confirmation, while the target app is visible. OnePlus App Cloner may keep its copy in a separate profile; open that clone from the app drawer.");
         note.setTextColor(Color.rgb(190,201,220)); note.setTextSize(13); note.setPadding(dp(4),dp(4),dp(4),dp(10)); root.addView(note);
     }
     private void heading(String s) {
@@ -142,7 +148,7 @@ public class MainActivity extends Activity {
             }).setNegativeButton("CANCEL",null).show();
     }
     private void openMacro() {
-        EditText steps = new EditText(this); steps.setMinLines(4); steps.setGravity(48); steps.setHint("Example:\n1. Open the resource screen\n2. Tap Collect\n3. Wait 1000 ms");
+        EditText steps = new EditText(this); steps.setMinLines(4); steps.setGravity(48); steps.setHint("Example:\n120,450\n680,900\nOne x,y tap per line");
         steps.setText(prefs.getString("macro_plan",""));
         new AlertDialog.Builder(this).setTitle("Macro plan")
             .setMessage("Enter screen coordinates as x,y (one tap per line). Save, enable Kingdom Bot in Accessibility settings, then press RUN and confirm. Keep Lords Mobile visible.")
@@ -166,6 +172,16 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
         super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode==PICK_OCR_FOLDER && resultCode==RESULT_OK && data!=null && data.getData()!=null) {
+            Uri tree=data.getData();
+            getContentResolver().takePersistableUriPermission(tree,Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            prefs.edit().putString("auto_ocr_tree",tree.toString()).apply();
+            PeriodicWorkRequest work=new PeriodicWorkRequest.Builder(AutoOcrWorker.class,15,TimeUnit.MINUTES).build();
+            WorkManager.getInstance(this).enqueueUniquePeriodicWork("kingdom_auto_ocr",androidx.work.ExistingPeriodicWorkPolicy.UPDATE,work);
+            status.setText("Auto OCR enabled for selected folder (runs periodically, about every 15 minutes).");
+            Toast.makeText(this,"Auto OCR enabled",Toast.LENGTH_LONG).show();
+            return;
+        }
         if(requestCode==PICK_OCR_IMAGE && resultCode==RESULT_OK && data!=null && data.getData()!=null) {
             try {
                 InputImage image=InputImage.fromFilePath(this,data.getData());
@@ -187,6 +203,11 @@ public class MainActivity extends Activity {
                 }).addOnFailureListener(error -> Toast.makeText(this,"OCR failed: "+error.getMessage(),Toast.LENGTH_LONG).show()).addOnCompleteListener(task -> recognizer.close());
             } catch(Exception e) { Toast.makeText(this,"Could not read image: "+e.getMessage(),Toast.LENGTH_LONG).show(); }
         }
+    }
+    private void chooseAutoOcrFolder() {
+        Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        startActivityForResult(pick,PICK_OCR_FOLDER);
     }
     private void showAiStatus() {
         String text=prefs.getString("last_ocr_text","");
