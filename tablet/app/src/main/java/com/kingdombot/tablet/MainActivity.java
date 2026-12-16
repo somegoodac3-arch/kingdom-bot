@@ -1,6 +1,7 @@
 package com.kingdombot.tablet;
 
 import android.app.Activity;
+import android.media.projection.MediaProjectionManager;
 import android.app.AlertDialog;
 import android.app.AlarmManager;
 import android.app.PendingIntent;
@@ -35,6 +36,7 @@ public class MainActivity extends Activity {
     private int actionDelay = 1000;
     private static final int PICK_OCR_IMAGE = 4102;
     private static final int PICK_OCR_FOLDER = 4103;
+    private static final int CAPTURE_SCREEN = 4104;
 
     private static final String[] KINGDOM = {"Collect available resources", "Check construction queue", "Check research queue", "Review building upgrades", "Check resource production"};
     private static final String[] TROOPS = {"Check troop training queue", "Review hospital capacity", "Check infirmary wounded", "Review army composition", "Check familiar training"};
@@ -70,10 +72,9 @@ public class MainActivity extends Activity {
         TextView title = new TextView(this); title.setText("KINGDOM BOT"); title.setTextColor(Color.WHITE); title.setTextSize(27); title.setTypeface(null,Typeface.BOLD); root.addView(title);
         TextView sub = new TextView(this); sub.setText("TABLET COMMAND CENTER  •  Android 16"); sub.setTextColor(Color.rgb(153,174,205)); sub.setTextSize(12); sub.setPadding(0,dp(5),0,dp(18)); root.addView(sub);
         status = new TextView(this); status.setText("Ready · Choose a game copy to launch"); status.setTextColor(Color.rgb(151,225,185)); status.setTextSize(14); status.setPadding(dp(12),dp(12),dp(12),dp(12)); status.setBackgroundColor(Color.rgb(25,43,53)); root.addView(status);
-        heading("GAME ACCOUNTS");
-        addButton("LAUNCH ORIGINAL LORDS MOBILE", () -> launchLord(0));
-        addButton("OPEN CLONED LORDS MOBILE (ONEPLUS)", this::openCloneHelp);
-        addButton("RESCAN INSTALLED GAME COPIES", this::findLordsApps);
+        heading("SINGLE ACCOUNT");
+        addButton("LAUNCH LORDS MOBILE", () -> launchLord(0));
+        addButton("RESCAN LORDS MOBILE", this::findLordsApps);
         heading("AUTOMATION SETTINGS");
         delayLabel = new TextView(this); delayLabel.setText("Delay between actions: "+actionDelay+" ms"); delayLabel.setTextColor(Color.WHITE); delayLabel.setTextSize(15); root.addView(delayLabel);
         SeekBar delay = new SeekBar(this); delay.setMax(5000); delay.setProgress(actionDelay); root.addView(delay);
@@ -92,16 +93,16 @@ public class MainActivity extends Activity {
         module("Macros", "Save coordinate taps for visible-screen execution", this::openMacro);
         addButton("RUN SAVED VISIBLE-SCREEN MACRO", this::confirmRunMacro);
         addButton("STOP MACRO", () -> { MacroAccessibilityService.stop(); status.setText("Macro stop requested."); });
-        module("OCR Scanner", "On-device ML Kit OCR for selected screenshots", this::showOcrStatus);
-        addButton("ENABLE AUTO OCR FROM SCREENSHOT FOLDER", this::chooseAutoOcrFolder);
-        addButton("DISABLE AUTO OCR", () -> { WorkManager.getInstance(this).cancelUniqueWork("kingdom_auto_ocr"); prefs.edit().remove("auto_ocr_tree").apply(); status.setText("Automatic OCR stopped."); });
+        module("OCR Scanner", "Live screen scanning; frames are processed in memory, not saved", this::showOcrStatus);
+        addButton("START BUILT-IN LIVE AUTO OCR", this::startLiveCapture);
+        addButton("STOP LIVE AUTO OCR", () -> { stopService(new Intent(this, ScreenScanService.class)); status.setText("Live OCR stopped."); });
         module("AI Commander", "Offline suggestions based on OCR text", this::showAiStatus);
         heading("UPDATES");
         addButton("CHECK FOR APK UPDATES", () -> openUrl("https://github.com/somegoodac3-arch/kingdom-bot/actions"));
         addButton("VIEW PROJECT / RELEASES", () -> openUrl("https://github.com/somegoodac3-arch/kingdom-bot/releases"));
         heading("IMPORTANT");
         TextView note = new TextView(this);
-        note.setText("This version supports Android 6 through Android 16. OCR can read selected screenshots or automatically scan a folder you choose about every 15 minutes while background work is allowed. Macros tap only saved coordinates after your confirmation, while the target app is visible. OnePlus App Cloner may keep its copy in a separate profile; open that clone from the app drawer.");
+        note.setText("Single-account mode. Built-in live OCR uses Android screen-capture permission and processes frames in memory; it does not save screenshot files. Stop scanning any time. Macros tap only saved coordinates after your confirmation; the game must remain visible for coordinate taps.");
         note.setTextColor(Color.rgb(190,201,220)); note.setTextSize(13); note.setPadding(dp(4),dp(4),dp(4),dp(10)); root.addView(note);
     }
     private void heading(String s) {
@@ -172,7 +173,7 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
         super.onActivityResult(requestCode,resultCode,data);
-        if(requestCode==PICK_OCR_FOLDER && resultCode==RESULT_OK && data!=null && data.getData()!=null) {
+        if(requestCode==CAPTURE_SCREEN && resultCode==RESULT_OK && data!=null) {\n            Intent service=new Intent(this,ScreenScanService.class);\n            service.putExtra("result_code",resultCode);\n            service.putExtra("projection_data",data);\n            if(Build.VERSION.SDK_INT>=26) startForegroundService(service); else startService(service);\n            status.setText("Live Auto OCR running. Screenshots are processed in memory only.");\n            return;\n        }\n        if(requestCode==PICK_OCR_FOLDER && resultCode==RESULT_OK && data!=null && data.getData()!=null) {
             Uri tree=data.getData();
             getContentResolver().takePersistableUriPermission(tree,Intent.FLAG_GRANT_READ_URI_PERMISSION);
             prefs.edit().putString("auto_ocr_tree",tree.toString()).apply();
@@ -204,7 +205,7 @@ public class MainActivity extends Activity {
             } catch(Exception e) { Toast.makeText(this,"Could not read image: "+e.getMessage(),Toast.LENGTH_LONG).show(); }
         }
     }
-    private void chooseAutoOcrFolder() {
+    private void startLiveCapture() {\n        MediaProjectionManager manager=(MediaProjectionManager)getSystemService(MEDIA_PROJECTION_SERVICE);\n        startActivityForResult(manager.createScreenCaptureIntent(),CAPTURE_SCREEN);\n    }\n    private void chooseAutoOcrFolder() {
         Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
         pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         startActivityForResult(pick,PICK_OCR_FOLDER);
@@ -248,7 +249,7 @@ public class MainActivity extends Activity {
     }
     private void openCloneHelp() {
         new AlertDialog.Builder(this).setTitle("OnePlus cloned game")
-          .setMessage("OnePlus App Cloner stores its copy in a separate profile. Android does not expose that clone as a normal app to this app. Open the cloned Lords Mobile icon directly from your app drawer, then use split-screen with Kingdom Bot as needed.")
+          .setMessage("This build is configured for one Lords Mobile account.")
           .setPositiveButton("OK",null).show();
     }
     private void openUrl(String url) {
