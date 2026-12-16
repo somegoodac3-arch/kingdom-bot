@@ -1,6 +1,7 @@
 plugins { id 'com.android.application' }
 android {
     namespace 'com.kingdombot.tablet'
+    buildFeatures { buildConfig true }
     compileSdk 36
     defaultConfig {
         applicationId 'com.kingdombot.tablet'
