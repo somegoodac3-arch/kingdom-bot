@@ -75,11 +75,13 @@ public class ScreenScanService extends Service {
                     out.append(block.getText()).append("\n");
                     android.graphics.Rect bounds=block.getBoundingBox();
                     if(bounds!=null) {
-                        org.json.JSONObject item=new org.json.JSONObject();
-                        item.put("text",block.getText());
-                        item.put("left",bounds.left); item.put("top",bounds.top);
-                        item.put("right",bounds.right); item.put("bottom",bounds.bottom);
-                        boxes.put(item);
+                        try {
+                            org.json.JSONObject item=new org.json.JSONObject();
+                            item.put("text",block.getText());
+                            item.put("left",bounds.left); item.put("top",bounds.top);
+                            item.put("right",bounds.right); item.put("bottom",bounds.bottom);
+                            boxes.put(item);
+                        } catch (org.json.JSONException ignored) { }
                     }
                 }
                 getSharedPreferences("kingdom_bot",MODE_PRIVATE).edit()
