@@ -171,6 +171,7 @@ public class MainActivity extends Activity {
         module("Community","Track guild/community tasks",()->openChecklist("Community",GUILD));
         module("Shield Reminder","Local reminder timer",()->openShield());
         module("Tap Macros","User-approved coordinate taps; keep game visible",()->openMacro());
+        module("AI Target Tap","Describe a visible button; AI finds its OCR area",()->askAiTargetTap());
         addButton("RUN SAVED MACRO",()->confirmRunMacro());
         addButton("SET MACRO DELAY: "+actionDelay+" MS",()->setActionDelay());
 
@@ -454,6 +455,102 @@ public class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("OnePlus cloned game")
           .setMessage("This build is configured for one Lords Mobile account.")
           .setPositiveButton("OK",null).show();
+    }
+    private void askAiTargetTap() {
+        EditText command=new EditText(this);
+        command.setSingleLine(true);
+        command.setHint("Example: tap Help, Collect, or Train");
+        new AlertDialog.Builder(this).setTitle("AI target tap")
+            .setMessage("Keep the game visible and Live Auto OCR running. Describe the visible button or label you want. Kingdom Bot will locate its OCR box and ask before tapping.")
+            .setView(command)
+            .setPositiveButton("FIND TARGET",(d,w)->{
+                String instruction=command.getText().toString().trim();
+                if(instruction.isEmpty()) { Toast.makeText(this,"Enter a visible target.",Toast.LENGTH_SHORT).show(); return; }
+                locateTargetWithAi(instruction);
+            }).setNegativeButton("CANCEL",null).show();
+    }
+    private void locateTargetWithAi(String instruction) {
+        String raw=prefs.getString("last_ocr_boxes","");
+        if(raw.isEmpty()) {
+            new AlertDialog.Builder(this).setTitle("No screen locations")
+                .setMessage("Start Live Auto OCR, approve screen capture, and keep the game visible.").setPositiveButton("OK",null).show();
+            return;
+        }
+        status.setText("AI is locating the target...");
+        aiExecutor.execute(()->{
+            try {
+                JSONArray boxes=new JSONArray(raw);
+                String chosen=null;
+                String key=prefs.getString("gemini_api_key","");
+                if(!key.isEmpty()) {
+                    HttpURLConnection connection=null;
+                    try {
+                        StringBuilder labels=new StringBuilder();
+                        for(int i=0;i<boxes.length();i++) labels.append(i+1).append(". ").append(boxes.getJSONObject(i).optString("text","")).append("\n");
+                        String prompt="You control a game UI using OCR labels. User instruction: "+instruction+
+                            "\nGame: "+selectedGame+"\nVisible OCR labels:\n"+labels+
+                            "\nChoose only the single label that best matches the user's requested visible target. Return only the exact label text copied from the list. If no safe clear match, return NONE. Do not invent labels.";
+                        URL url=new URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key="+URLEncoder.encode(key,"UTF-8"));
+                        connection=(HttpURLConnection)url.openConnection();
+                        connection.setRequestMethod("POST"); connection.setConnectTimeout(12000); connection.setReadTimeout(20000);
+                        connection.setDoOutput(true); connection.setRequestProperty("Content-Type","application/json; charset=utf-8");
+                        JSONObject body=new JSONObject().put("contents",new JSONArray().put(new JSONObject().put("parts",new JSONArray().put(new JSONObject().put("text",prompt)))));
+                        try(OutputStream os=connection.getOutputStream()){os.write(body.toString().getBytes(StandardCharsets.UTF_8));}
+                        int code=connection.getResponseCode();
+                        InputStream stream=code>=200&&code<300?connection.getInputStream():connection.getErrorStream();
+                        StringBuilder responseText=new StringBuilder();
+                        try(BufferedReader br=new BufferedReader(new InputStreamReader(stream,StandardCharsets.UTF_8))){String line;while((line=br.readLine())!=null)responseText.append(line);}
+                        if(code<200||code>=300) throw new Exception("AI request failed (HTTP "+code+").");
+                        JSONObject response=new JSONObject(responseText.toString());
+                        chosen=response.getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts").getJSONObject(0).optString("text","").trim();
+                    } finally {if(connection!=null)connection.disconnect();}
+                }
+                int found=-1;
+                if(chosen!=null && !chosen.equalsIgnoreCase("NONE")) {
+                    String wanted=chosen.toLowerCase(Locale.ROOT);
+                    for(int i=0;i<boxes.length();i++) {
+                        String label=boxes.getJSONObject(i).optString("text","").trim();
+                        if(label.equalsIgnoreCase(chosen.trim()) || label.toLowerCase(Locale.ROOT).contains(wanted) || wanted.contains(label.toLowerCase(Locale.ROOT))) {found=i;break;}
+                    }
+                } else {
+                    String wanted=instruction.toLowerCase(Locale.ROOT);
+                    for(int i=0;i<boxes.length();i++) {
+                        String label=boxes.getJSONObject(i).optString("text","").toLowerCase(Locale.ROOT);
+                        if(label.contains(wanted) || wanted.contains(label)) {found=i;break;}
+                    }
+                }
+                if(found<0) throw new Exception("Couldn't identify a clear matching OCR label. Try the exact visible button text.");
+                JSONObject box=boxes.getJSONObject(found);
+                String label=box.optString("text","target");
+                float x=(box.optInt("left")+box.optInt("right"))/2f;
+                float y=(box.optInt("top")+box.optInt("bottom"))/2f;
+                final float tapX=x,tapY=y;
+                mainHandler.post(()->{
+                    status.setText("Target found: "+label);
+                    new AlertDialog.Builder(this).setTitle("Confirm AI tap")
+                        .setMessage("Target: "+label+"\nTap position: "+Math.round(tapX)+", "+Math.round(tapY)+
+                            "\n\nCheck that this is the correct game button. Nothing is tapped until you confirm.")
+                        .setPositiveButton("TAP",(dialog,which)->{
+                            if(!MacroAccessibilityService.isEnabled()) {
+                                new AlertDialog.Builder(this).setTitle("Accessibility required")
+                                    .setMessage("Enable Kingdom Bot in Android Accessibility settings to tap the game screen.")
+                                    .setPositiveButton("OPEN SETTINGS",(dd,ww)->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))
+                                    .setNegativeButton("CANCEL",null).show();
+                            } else {
+                                boolean ok=MacroAccessibilityService.tapAt(tapX,tapY);
+                                status.setText(ok?"AI target tap sent.":"Tap failed. Keep the game visible and stop any running macro.");
+                                Toast.makeText(this,ok?"Tap sent":"Tap unavailable",Toast.LENGTH_LONG).show();
+                            }
+                        }).setNegativeButton("CANCEL",null).show();
+                });
+            } catch(Exception e) {
+                String message=e.getMessage()==null?"Could not locate target.":e.getMessage();
+                mainHandler.post(()->{
+                    status.setText("AI target not found.");
+                    new AlertDialog.Builder(this).setTitle("Target not found").setMessage(message).setPositiveButton("OK",null).show();
+                });
+            }
+        });
     }
     private void openUrl(String url) {
         try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); }
