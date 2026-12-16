@@ -26,6 +26,8 @@ jobs:
           accept-android-sdk-licenses: true
       - name: Install Android SDK
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+      - name: Print Android signing fingerprints
+        run: gradle --no-daemon :app:signingReport
       - name: Build tablet APK
         run: gradle --no-daemon assembleDebug
       - uses: actions/upload-artifact@v4
