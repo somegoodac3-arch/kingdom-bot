@@ -253,6 +253,9 @@ public class MainActivity extends Activity {
         module("Offline AI Commander","On-device rule-based suggestions",()->showAiStatus());
         addButton("TEST GEMINI CONNECTION",()->testOnlineAiConnection());
         addButton("AI CONNECTION / SETUP HELP",()->setOnlineAiKey());
+        heading("GOOGLE ACCOUNT");
+        addButton("CONNECT GOOGLE ACCOUNT",()->startGoogleSignIn());
+        addButton("ACCOUNT STATUS / SIGN OUT",()->showGoogleAccountStatus());
         heading("GAME TOOLS");
         module("City / Kingdom Tasks","Saved progress checklist",()->openChecklist(selectedGame.equals("Township")?"Township City":"Kingdom",selectedGame.equals("Township")?new String[]{"Check crop fields","Collect factory goods","Check trains and orders","Review barn storage","Expand town"}:KINGDOM));
         module("Production / Troops","Game progress checklist",()->openChecklist(selectedGame.equals("Township")?"Township Production":"Troops",selectedGame.equals("Township")?new String[]{"Check factory queues","Collect finished goods","Prepare train orders","Review animal feed"}:TROOPS));
@@ -363,6 +366,10 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
         super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode==GOOGLE_SIGN_IN_REQUEST && resultCode==RESULT_OK && data!=null) {
+            finishGoogleSignIn(data);
+            return;
+        }
         if(requestCode==CAPTURE_SCREEN && resultCode==RESULT_OK && data!=null) {
             Intent service=new Intent(this,ScreenScanService.class);
             service.putExtra("result_code",resultCode);
@@ -424,6 +431,64 @@ public class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("Gemini AI setup")
             .setMessage(message).setPositiveButton("TEST NOW",(d,w)->testOnlineAiConnection())
             .setNegativeButton("CLOSE",null).show();
+    }
+
+    private void startGoogleSignIn() {
+        if (!firebaseReady || googleSignInClient == null || firebaseAuth == null) {
+            new AlertDialog.Builder(this).setTitle("Google sign-in not configured")
+                .setMessage("Firebase is not ready. Check google-services.json and the Google OAuth web client in Firebase Console.")
+                .setPositiveButton("OK",null).show();
+            return;
+        }
+        status.setText("Opening Google sign-in...");
+        startActivityForResult(googleSignInClient.getSignInIntent(), GOOGLE_SIGN_IN_REQUEST);
+    }
+
+    private void finishGoogleSignIn(Intent data) {
+        try {
+            GoogleSignInAccount account = GoogleSignIn.getSignedInAccountFromIntent(data).getResult(ApiException.class);
+            if (account == null || account.getIdToken() == null) {
+                Toast.makeText(this,"Google did not return an ID token. Check the OAuth web client ID.",Toast.LENGTH_LONG).show();
+                return;
+            }
+            AuthCredential credential = GoogleAuthProvider.getCredential(account.getIdToken(), null);
+            firebaseAuth.signInWithCredential(credential).addOnCompleteListener(this, task -> {
+                if (task.isSuccessful() && firebaseAuth.getCurrentUser() != null) {
+                    String email = firebaseAuth.getCurrentUser().getEmail();
+                    status.setText("Google account connected.");
+                    Toast.makeText(this,"Connected: " + (email == null ? "Google account" : email),Toast.LENGTH_LONG).show();
+                } else {
+                    String error = task.getException() == null ? "Unknown Firebase Authentication error." : task.getException().getMessage();
+                    new AlertDialog.Builder(this).setTitle("Google account connection failed")
+                        .setMessage(error + "\\n\\nEnable Authentication → Sign-in method → Google in Firebase Console. Add this app's SHA-1 and SHA-256 fingerprints if requested.")
+                        .setPositiveButton("OK",null).show();
+                }
+            });
+        } catch (ApiException error) {
+            new AlertDialog.Builder(this).setTitle("Google sign-in cancelled or failed")
+                .setMessage("Google sign-in status: " + error.getStatusCode())
+                .setPositiveButton("OK",null).show();
+        }
+    }
+
+    private void showGoogleAccountStatus() {
+        if (firebaseAuth == null || firebaseAuth.getCurrentUser() == null) {
+            new AlertDialog.Builder(this).setTitle("No Google account connected")
+                .setMessage("Tap CONNECT GOOGLE ACCOUNT to sign in. This account connection is separate from Gemini API billing and quotas.")
+                .setPositiveButton("OK",null).show();
+            return;
+        }
+        String email = firebaseAuth.getCurrentUser().getEmail();
+        new AlertDialog.Builder(this).setTitle("Google account connected")
+            .setMessage("Signed in as: " + (email == null ? "Google account" : email) +
+                "\\n\\nThis connects RallyMax to Firebase Authentication. It does not grant access to a paid Gemini plan or change AI quotas.")
+            .setPositiveButton("OK",null)
+            .setNegativeButton("SIGN OUT",(d,w)->{
+                firebaseAuth.signOut();
+                if (googleSignInClient != null) googleSignInClient.signOut();
+                status.setText("Google account signed out.");
+                Toast.makeText(this,"Signed out",Toast.LENGTH_SHORT).show();
+            }).show();
     }
 
     private void testOnlineAiConnection() {
