@@ -68,6 +68,7 @@ public class MainActivity extends Activity {
     private Spinner gamePicker;
     private SharedPreferences prefs;
     private int actionDelay = 1000;
+    private boolean firebaseReady = false;
     private final ExecutorService aiExecutor=Executors.newSingleThreadExecutor();
     private final Handler mainHandler=new Handler(Looper.getMainLooper());
     private static final int PICK_OCR_IMAGE = 4102;
@@ -83,10 +84,14 @@ public class MainActivity extends Activity {
     
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        FirebaseApp.initializeApp(this);
         try {
-            FirebaseAppCheck.getInstance().installAppCheckProviderFactory(DebugAppCheckProviderFactory.getInstance());
-        } catch (Exception ignored) { }
+            FirebaseApp firebaseApp = FirebaseApp.initializeApp(this);
+            firebaseReady = firebaseApp != null;
+            if (firebaseReady) FirebaseAppCheck.getInstance().installAppCheckProviderFactory(DebugAppCheckProviderFactory.getInstance());
+        } catch (Exception firebaseError) {
+            firebaseReady = false;
+            android.util.Log.e("KingdomBotAI", "Firebase initialization failed", firebaseError);
+        }
         prefs = getSharedPreferences("kingdom_bot", MODE_PRIVATE);
         actionDelay = prefs.getInt("action_delay_ms", 1000);
         getWindow().setStatusBarColor(Color.rgb(18,24,39));
@@ -179,7 +184,8 @@ public class MainActivity extends Activity {
         module("Scan Screenshot","Choose a screenshot for on-device OCR",()->showOcrStatus());
         module("Online AI Commander","Ask Gemini about the selected game",()->askOnlineAi());
         module("Offline AI Commander","On-device rule-based suggestions",()->showAiStatus());
-        addButton("CONNECT GOOGLE AI / SET KEY",()->setOnlineAiKey());
+        addButton("TEST GEMINI CONNECTION",()->testOnlineAiConnection());
+        addButton("AI CONNECTION / SETUP HELP",()->setOnlineAiKey());
         heading("GAME TOOLS");
         module("City / Kingdom Tasks","Saved progress checklist",()->openChecklist(selectedGame.equals("Township")?"Township City":"Kingdom",selectedGame.equals("Township")?new String[]{"Check crop fields","Collect factory goods","Check trains and orders","Review barn storage","Expand town"}:KINGDOM));
         module("Production / Troops","Game progress checklist",()->openChecklist(selectedGame.equals("Township")?"Township Production":"Troops",selectedGame.equals("Township")?new String[]{"Check factory queues","Collect finished goods","Prepare train orders","Review animal feed"}:TROOPS));
@@ -333,12 +339,59 @@ public class MainActivity extends Activity {
         startActivityForResult(pick,PICK_OCR_FOLDER);
     }
     private void setOnlineAiKey() {
-        new AlertDialog.Builder(this).setTitle("Firebase Gemini AI")
-            .setMessage("Firebase AI Logic is configured for this app. No API key is needed here. Connect the Firebase project and register this app's App Check debug token to enable online AI.")
-            .setPositiveButton("OK",null).show();
+        String message = "Kingdom Bot V2 uses Firebase AI Logic with the Gemini Developer API. You do NOT need to paste an API key or Google password into the app.\\n\\n" +
+            "SETUP (one time):\\n" +
+            "1. Open Firebase Console and select your Gemini Project.\\n" +
+            "2. Open AI Logic and finish Get started using Gemini Developer API (not Vertex AI).\\n" +
+            "3. Open App Check → Apps → this Android app → Manage debug tokens.\\n" +
+            "4. Run this debug APK and find 'DebugAppCheckProvider' in Logcat. Copy its debug token and register it in Firebase.\\n" +
+            "5. Open App Check → APIs and check Firebase AI Logic.\\n\\n" +
+            "Then return here and tap TEST GEMINI CONNECTION. Keep this debug APK and its token private.";
+        new AlertDialog.Builder(this).setTitle("Gemini AI setup")
+            .setMessage(message).setPositiveButton("TEST NOW",(d,w)->testOnlineAiConnection())
+            .setNegativeButton("CLOSE",null).show();
     }
+
+    private void testOnlineAiConnection() {
+        if (!firebaseReady) {
+            new AlertDialog.Builder(this).setTitle("Firebase is not initialized")
+                .setMessage("Firebase configuration was not loaded. Check that google-services.json belongs to package com.kingdombot.tablet and the Firebase project is configured for this Android app.")
+                .setPositiveButton("OK",null).show();
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 23) {
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
+            android.net.Network active = cm == null ? null : cm.getActiveNetwork();
+            android.net.NetworkCapabilities caps = active == null || cm == null ? null : cm.getNetworkCapabilities(active);
+            if (caps == null || !caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
+                new AlertDialog.Builder(this).setTitle("No internet connection")
+                    .setMessage("Connect the tablet to Wi-Fi or mobile data, then test again.")
+                    .setPositiveButton("OK",null).show();
+                return;
+            }
+        }
+        status.setText("Testing Gemini connection...");
+        addAiDialog("Gemini connection test","Sending a small test request. Please wait...");
+        generateWithFirebaseAi("Reply with exactly: KINGDOM BOT AI ONLINE", answer -> mainHandler.post(() -> {
+            status.setText("Gemini connected successfully.");
+            new AlertDialog.Builder(this).setTitle("Gemini is working")
+                .setMessage("Connection successful. Gemini replied:\\n\\n" + answer)
+                .setPositiveButton("GREAT",null).show();
+        }), error -> mainHandler.post(() -> {
+            status.setText("Gemini connection failed. Offline tools remain available.");
+            new AlertDialog.Builder(this).setTitle("Gemini connection failed")
+                .setMessage(error + "\\n\\nOpen AI CONNECTION / SETUP HELP for Firebase setup steps.")
+                .setPositiveButton("SETUP HELP",(d,w)->setOnlineAiKey())
+                .setNegativeButton("CLOSE",null).show();
+        }));
+    }
+
     private void generateWithFirebaseAi(String prompt, java.util.function.Consumer<String> onSuccess,
                                         java.util.function.Consumer<String> onError) {
+        if (!firebaseReady) {
+            onError.accept("Firebase is not initialized. Verify google-services.json and the Android package name.");
+            return;
+        }
         try {
             GenerativeModel base = FirebaseAI.getInstance(GenerativeBackend.googleAI())
                     .generativeModel("gemini-3.8-flash");
@@ -348,22 +401,41 @@ public class MainActivity extends Activity {
             Futures.addCallback(future, new FutureCallback<GenerateContentResponse>() {
                 @Override public void onSuccess(GenerateContentResponse response) {
                     String answer = response == null ? null : response.getText();
-                    if (answer == null || answer.trim().isEmpty()) onError.accept("Gemini returned an empty answer.");
+                    if (answer == null || answer.trim().isEmpty()) onError.accept("Gemini returned an empty answer. Try again.");
                     else onSuccess.accept(answer.trim());
                 }
                 @Override public void onFailure(Throwable error) {
-                    String message = error.getMessage();
-                    onError.accept(message == null ? "Firebase AI request failed." : message);
+                    Throwable rootCause = error;
+                    while (rootCause.getCause() != null && rootCause.getCause() != rootCause) rootCause = rootCause.getCause();
+                    String detail = rootCause.getMessage() == null ? rootCause.getClass().getSimpleName() : rootCause.getMessage();
+                    String lower = detail.toLowerCase(Locale.ROOT);
+                    String guidance;
+                    if (lower.contains("app check") || lower.contains("403") || lower.contains("unauthorized") || lower.contains("permission denied")) {
+                        guidance = "App Check blocked the request. Register this tablet's DebugAppCheckProvider token in Firebase Console → App Check → Apps → Manage debug tokens. Also check App Check → APIs → Firebase AI Logic.";
+                    } else if (lower.contains("429") || lower.contains("quota") || lower.contains("resource_exhausted")) {
+                        guidance = "The Gemini free-tier quota or rate limit was reached. Wait and retry.";
+                    } else if (lower.contains("404") || (lower.contains("model") && lower.contains("not found"))) {
+                        guidance = "Firebase could not find the selected model. Check AI Logic setup and that Gemini Developer API is selected.";
+                    } else if (lower.contains("network") || lower.contains("timeout") || lower.contains("unable to resolve")) {
+                        guidance = "The tablet could not reach Gemini. Check Wi-Fi, VPN, Private DNS, and try again.";
+                    } else {
+                        guidance = "Check Firebase AI Logic setup, Gemini Developer API selection, App Check debug-token registration, and the exact error above.";
+                    }
+                    android.util.Log.e("KingdomBotAI", "Gemini request failed: " + detail, error);
+                    onError.accept(detail + "\\n\\nWHAT TO CHECK: " + guidance);
                 }
             }, aiExecutor);
         } catch (Exception error) {
-            onError.accept(error.getMessage() == null ? "Firebase AI could not start." : error.getMessage());
+            String detail = error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage();
+            android.util.Log.e("KingdomBotAI", "Could not start Gemini request", error);
+            onError.accept(detail + "\\n\\nCheck Firebase initialization and AI Logic setup.");
         }
     }
     private String buildAiPrompt() {
         String ocr=prefs.getString("last_ocr_text","");
-        if(ocr.trim().isEmpty()) ocr="No OCR text is available yet. Ask the user to start live OCR or scan a screenshot.";
-        return "You are Kingdom Bot AI Commander for "+selectedGame+". Analyze the OCR text from the player's current game screen. Give concise, practical, safe next-step suggestions. Do not claim to see information absent from OCR. Do not claim to perform actions. Never invent timers, quantities, troop counts, or coordinates. If screen context is unclear, say what screen or screenshot is needed. Keep actions as suggestions for user approval.\n\nCURRENT OCR TEXT:\n"+ocr;
+        if(ocr.trim().isEmpty()) ocr="No OCR text is available yet. Ask the user to start Live Auto OCR or scan a screenshot first.";
+        if(ocr.length()>7000) ocr=ocr.substring(0,7000);
+        return "You are Kingdom Bot V2 AI Commander for "+selectedGame+". Use only the supplied OCR text. Give short, practical next steps. Clearly say when information is missing. Never invent timers, quantities, troop counts, coordinates, or game state. Never claim to have clicked or completed anything. All actions require the player's approval.\\n\\nCURRENT OCR TEXT:\\n"+ocr;
     }
     private void askOnlineAi() {
         status.setText("Firebase Gemini AI is thinking...");
