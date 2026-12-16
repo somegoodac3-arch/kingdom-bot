@@ -47,7 +47,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.*;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.ai.FirebaseAI;
-import com.google.firebase.ai.GenerativeBackend;
+import com.google.firebase.ai.type.GenerativeBackend;
 import com.google.firebase.ai.GenerativeModel;
 import com.google.firebase.ai.java.GenerativeModelFutures;
 import com.google.firebase.ai.type.Content;
