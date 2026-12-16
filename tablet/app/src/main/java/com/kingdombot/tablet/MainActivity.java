@@ -83,58 +83,41 @@ public class MainActivity extends Activity {
     private void buildUi() {
         ScrollView scroll = new ScrollView(this);
         root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(18),dp(24),dp(18),dp(28)); root.setBackgroundColor(Color.rgb(12,18,32));
-        if (Build.VERSION.SDK_INT >= 35) root.setOnApplyWindowInsetsListener((v,insets) -> { v.setPadding(dp(18),dp(24)+insets.getSystemWindowInsetTop(),dp(18),dp(28)+insets.getSystemWindowInsetBottom()); return insets; });
-        scroll.addView(root); setContentView(scroll);
-        TextView title = new TextView(this); title.setText("KINGDOM BOT"); title.setTextColor(Color.WHITE); title.setTextSize(27); title.setTypeface(null,Typeface.BOLD); root.addView(title);
-        TextView sub = new TextView(this); sub.setText("TABLET COMMAND CENTER  •  Android 16"); sub.setTextColor(Color.rgb(153,174,205)); sub.setTextSize(12); sub.setPadding(0,dp(5),0,dp(18)); root.addView(sub);
-        status = new TextView(this); status.setText("Ready · Choose a game copy to launch"); status.setTextColor(Color.rgb(151,225,185)); status.setTextSize(14); status.setPadding(dp(12),dp(12),dp(12),dp(12)); status.setBackgroundColor(Color.rgb(25,43,53)); root.addView(status);
-        heading("SINGLE ACCOUNT");
-        addButton("LAUNCH LORDS MOBILE", () -> launchLord(0));
-        addButton("RESCAN LORDS MOBILE", this::findLordsApps);
-        heading("AUTOMATION SETTINGS");
-        delayLabel = new TextView(this); delayLabel.setText("Delay between actions: "+actionDelay+" ms"); delayLabel.setTextColor(Color.WHITE); delayLabel.setTextSize(15); root.addView(delayLabel);
-        SeekBar delay = new SeekBar(this); delay.setMax(5000); delay.setProgress(actionDelay); root.addView(delay);
-        TextView hint = new TextView(this); hint.setText("Saved delay preference for future approved, visible-screen macros. It does not run taps by itself."); hint.setTextColor(Color.rgb(170,185,207)); hint.setTextSize(12); hint.setPadding(0,dp(4),0,dp(8)); root.addView(hint);
-        delay.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            public void onProgressChanged(SeekBar s,int value,boolean user) { actionDelay=Math.max(100,value); delayLabel.setText("Delay between actions: "+actionDelay+" ms"); }
-            public void onStartTrackingTouch(SeekBar s) {}
-            public void onStopTrackingTouch(SeekBar s) { prefs.edit().putInt("action_delay_ms",actionDelay).apply(); }
-        });
-        heading("COMMAND MODULES");
-        module("Kingdom", "Persistent building and resource checklist", () -> openChecklist("Kingdom", KINGDOM));
-        module("Troops", "Persistent army and training checklist", () -> openChecklist("Troops", TROOPS));
-        module("Quests", "Persistent quest checklist", () -> openChecklist("Quests", QUESTS));
-        module("Guild", "Persistent guild activity checklist", () -> openChecklist("Guild", GUILD));
-        module("Shields", "Shield safety checklist and expiry note", this::openShield);
-        module("Macros", "Save coordinate taps for visible-screen execution", this::openMacro);
-        addButton("RUN SAVED VISIBLE-SCREEN MACRO", this::confirmRunMacro);
-        addButton("STOP MACRO", () -> { MacroAccessibilityService.stop(); status.setText("Macro stop requested."); });
-        module("OCR Scanner", "Live screen scanning; frames are processed in memory, not saved", this::showOcrStatus);
-        addButton("START BUILT-IN LIVE AUTO OCR", this::startLiveCapture);
-        addButton("STOP LIVE AUTO OCR", () -> { stopService(new Intent(this, ScreenScanService.class)); status.setText("Live OCR stopped."); });
-        module("AI Commander", "Online Gemini AI plus offline on-device rule-based assistant", this::showAiStatus);
-        addButton("SET ONLINE AI API KEY", this::setOnlineAiKey);
-        addButton("ASK ONLINE AI", this::askOnlineAi);
-        addButton("ASK OFFLINE AI", this::showAiStatus);
-        heading("UPDATES");
-        addButton("CHECK FOR APK UPDATES", () -> openUrl("https://github.com/somegoodac3-arch/kingdom-bot/actions"));
-        addButton("VIEW PROJECT / RELEASES", () -> openUrl("https://github.com/somegoodac3-arch/kingdom-bot/releases"));
-        heading("IMPORTANT");
-        TextView note = new TextView(this);
-        note.setText("Single-account mode. Built-in live OCR uses Android screen-capture permission and processes frames in memory; it does not save screenshot files. Stop scanning any time. Macros tap only saved coordinates after your confirmation; the game must remain visible for coordinate taps.");
-        note.setTextColor(Color.rgb(190,201,220)); note.setTextSize(13); note.setPadding(dp(4),dp(4),dp(4),dp(10)); root.addView(note);
+        root.setPadding(dp(20),dp(22),dp(20),dp(30));
+        root.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+            new int[]{Color.rgb(9,16,31),Color.rgb(17,29,51),Color.rgb(10,20,37)}));
+        if (Build.VERSION.SDK_INT >= 35) root.setOnApplyWindowInsetsListener((v,insets) -> { v.setPadding(dp(20),dp(22)+insets.getSystemWindowInsetTop(),dp(20),dp(30)+insets.getSystemWindowInsetBottom()); return insets; });
+        scroll.setFillViewport(true); scroll.setClipToPadding(false); scroll.addView(root); setContentView(scroll);
+        LinearLayout hero = new LinearLayout(this); hero.setOrientation(LinearLayout.VERTICAL); hero.setPadding(dp(20),dp(20),dp(20),dp(20));
+        hero.setBackground(panel(Color.rgb(23,43,72),Color.rgb(55,91,139),22)); hero.setElevation(dp(5));
+        TextView eyebrow = new TextView(this); eyebrow.setText("KINGDOM COMMAND  /  TABLET EDITION"); eyebrow.setTextColor(Color.rgb(130,190,255)); eyebrow.setTextSize(10); eyebrow.setLetterSpacing(.13f); eyebrow.setTypeface(null,Typeface.BOLD); hero.addView(eyebrow);
+        TextView title = new TextView(this); title.setText("KINGDOM BOT"); title.setTextColor(Color.WHITE); title.setTextSize(30); title.setLetterSpacing(.02f); title.setTypeface(null,Typeface.BOLD); title.setPadding(0,dp(7),0,0); hero.addView(title);
+        TextView sub = new TextView(this); sub.setText("Your Lords Mobile command center"); sub.setTextColor(Color.rgb(190,207,230)); sub.setTextSize(13); sub.setPadding(0,dp(4),0,dp(14)); hero.addView(sub);
+        status = new TextView(this); status.setText("READY  •  Scan for your game"); status.setTextColor(Color.rgb(158,240,196)); status.setTextSize(12); status.setTypeface(null,Typeface.BOLD); status.setPadding(dp(12),dp(11),dp(12),dp(11)); status.setBackground(panel(Color.rgb(18,57,58),Color.rgb(45,112,100),14)); hero.addView(status);
+        root.addView(hero, new LinearLayout.LayoutParams(-1,-2));
+    }
+    private android.graphics.drawable.GradientDrawable panel(int fill,int stroke,int radius) {
+        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
+        d.setColor(fill); d.setCornerRadius(dp(radius)); d.setStroke(dp(1),stroke); return d;
     }
     private void heading(String s) {
-        TextView t = new TextView(this); t.setText(s); t.setTextColor(Color.rgb(112,180,255)); t.setTextSize(13); t.setTypeface(null,Typeface.BOLD); t.setPadding(0,dp(22),0,dp(9)); root.addView(t);
+        TextView t = new TextView(this); t.setText(s); t.setTextColor(Color.rgb(130,190,255)); t.setTextSize(11); t.setLetterSpacing(.12f); t.setTypeface(null,Typeface.BOLD); t.setPadding(dp(2),dp(25),0,dp(11)); root.addView(t);
     }
     private void addButton(String label, Runnable action) {
-        Button b = new Button(this); b.setText(label); b.setAllCaps(false); b.setTextSize(14); b.setTextColor(Color.WHITE); b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(38,76,125)));
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1,dp(54)); p.bottomMargin=dp(9); root.addView(b,p); b.setOnClickListener(v -> action.run());
+        Button b = new Button(this); b.setText(label); b.setAllCaps(false); b.setTextSize(13); b.setTypeface(null,Typeface.BOLD); b.setLetterSpacing(.015f); b.setTextColor(Color.WHITE);
+        b.setPadding(dp(14),0,dp(14),0); b.setBackground(panel(Color.rgb(35,91,151),Color.rgb(72,137,205),16)); b.setElevation(dp(2));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1,dp(54)); p.bottomMargin=dp(10); root.addView(b,p); b.setOnClickListener(v -> action.run());
     }
     private void module(String name, String desc, Runnable action) {
-        TextView t = new TextView(this); t.setText(name+"\n"+desc+"\n\nTAP TO OPEN  ›"); t.setTextColor(Color.WHITE); t.setTextSize(15); t.setPadding(dp(14),dp(13),dp(14),dp(13)); t.setBackgroundColor(Color.rgb(27,37,56));
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1,-2); p.bottomMargin=dp(8); root.addView(t,p); t.setOnClickListener(v -> action.run());
+        LinearLayout card = new LinearLayout(this); card.setOrientation(LinearLayout.HORIZONTAL); card.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        card.setPadding(dp(15),dp(14),dp(13),dp(14)); card.setBackground(panel(Color.rgb(22,34,55),Color.rgb(43,64,94),17)); card.setElevation(dp(2));
+        LinearLayout words = new LinearLayout(this); words.setOrientation(LinearLayout.VERTICAL);
+        TextView title = new TextView(this); title.setText(name); title.setTextColor(Color.WHITE); title.setTextSize(16); title.setTypeface(null,Typeface.BOLD); words.addView(title);
+        TextView detail = new TextView(this); detail.setText(desc); detail.setTextColor(Color.rgb(164,183,210)); detail.setTextSize(12); detail.setPadding(0,dp(4),0,0); words.addView(detail);
+        card.addView(words,new LinearLayout.LayoutParams(0,-2,1));
+        TextView arrow = new TextView(this); arrow.setText("OPEN  ›"); arrow.setTextColor(Color.rgb(126,190,255)); arrow.setTextSize(10); arrow.setTypeface(null,Typeface.BOLD); arrow.setPadding(dp(10),0,0,0); card.addView(arrow);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1,-2); p.bottomMargin=dp(9); root.addView(card,p);
+        card.setOnClickListener(v -> action.run());
     }
     private void openChecklist(String name, String[] tasks) {
         boolean[] checked = new boolean[tasks.length];
