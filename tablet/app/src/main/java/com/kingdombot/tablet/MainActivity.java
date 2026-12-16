@@ -46,6 +46,14 @@ import androidx.work.WorkManager;
 import java.util.concurrent.TimeUnit;
 import java.util.*;
 import com.google.firebase.FirebaseApp;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.AuthCredential;
+import com.google.firebase.auth.GoogleAuthProvider;
+import com.google.android.gms.auth.api.signin.GoogleSignIn;
+import com.google.android.gms.auth.api.signin.GoogleSignInClient;
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions;
+import com.google.android.gms.auth.api.signin.GoogleSignInAccount;
+import com.google.android.gms.common.api.ApiException;
 import com.google.firebase.ai.FirebaseAI;
 import com.google.firebase.ai.type.GenerativeBackend;
 import com.google.firebase.ai.GenerativeModel;
@@ -69,6 +77,9 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private int actionDelay = 1000;
     private boolean firebaseReady = false;
+    private FirebaseAuth firebaseAuth;
+    private GoogleSignInClient googleSignInClient;
+    private static final int GOOGLE_SIGN_IN_REQUEST = 5102;
     private int themeIndex = 0;
     private boolean experimentalMode = false;
     private static final String[] THEME_NAMES = {"Blue", "Purple", "Gold", "Green", "Red", "Pink", "Cyan"};
@@ -109,7 +120,13 @@ public class MainActivity extends Activity {
         try {
             FirebaseApp firebaseApp = FirebaseApp.initializeApp(this);
             firebaseReady = firebaseApp != null;
-            if (firebaseReady) FirebaseAppCheck.getInstance().installAppCheckProviderFactory(DebugAppCheckProviderFactory.getInstance());
+            if (firebaseReady) {
+                FirebaseAppCheck.getInstance().installAppCheckProviderFactory(DebugAppCheckProviderFactory.getInstance());
+                firebaseAuth = FirebaseAuth.getInstance();
+                GoogleSignInOptions signInOptions = new GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+                    .requestEmail().requestIdToken(getString(R.string.default_web_client_id)).build();
+                googleSignInClient = GoogleSignIn.getClient(this, signInOptions);
+            }
         } catch (Exception firebaseError) {
             firebaseReady = false;
             android.util.Log.e("RallyMaxAI", "Firebase initialization failed", firebaseError);
