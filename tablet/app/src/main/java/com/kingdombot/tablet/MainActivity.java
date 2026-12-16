@@ -69,6 +69,27 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private int actionDelay = 1000;
     private boolean firebaseReady = false;
+    private int themeIndex = 0;
+    private static final String[] THEME_NAMES = {"Blue", "Purple", "Gold", "Green", "Red", "Pink", "Cyan"};
+    private static final int[] THEME_COLORS = {
+        Color.rgb(40,150,255), Color.rgb(166,105,255), Color.rgb(245,185,55),
+        Color.rgb(55,205,130), Color.rgb(245,85,95), Color.rgb(245,105,180), Color.rgb(40,220,220)
+    };
+    private int accent() { return THEME_COLORS[Math.max(0, Math.min(themeIndex, THEME_COLORS.length-1))]; }
+    private int accentLight() {
+        int c=accent(); return Color.rgb(Math.min(255,Color.red(c)+65),Math.min(255,Color.green(c)+65),Math.min(255,Color.blue(c)+65));
+    }
+    private int accentDark() {
+        int c=accent(); return Color.rgb(Math.max(0,Color.red(c)-20),Math.max(0,Color.green(c)-65),Math.max(0,Color.blue(c)-100));
+    }
+    private void showThemePicker() {
+        new AlertDialog.Builder(this).setTitle("RallyMax theme")
+            .setSingleChoiceItems(THEME_NAMES,themeIndex,(dialog,which)->{
+                themeIndex=which; prefs.edit().putInt("theme_index",themeIndex).apply();
+                dialog.dismiss(); buildUi();
+                Toast.makeText(this,THEME_NAMES[themeIndex]+" theme applied",Toast.LENGTH_SHORT).show();
+            }).setNegativeButton("CANCEL",null).show();
+    }
     private final ExecutorService aiExecutor=Executors.newSingleThreadExecutor();
     private final Handler mainHandler=new Handler(Looper.getMainLooper());
     private static final int PICK_OCR_IMAGE = 4102;
@@ -90,12 +111,13 @@ public class MainActivity extends Activity {
             if (firebaseReady) FirebaseAppCheck.getInstance().installAppCheckProviderFactory(DebugAppCheckProviderFactory.getInstance());
         } catch (Exception firebaseError) {
             firebaseReady = false;
-            android.util.Log.e("KingdomBotAI", "Firebase initialization failed", firebaseError);
+            android.util.Log.e("RallyMaxAI", "Firebase initialization failed", firebaseError);
         }
-        prefs = getSharedPreferences("kingdom_bot", MODE_PRIVATE);
+        prefs = getSharedPreferences("rallymax", MODE_PRIVATE);
         actionDelay = prefs.getInt("action_delay_ms", 1000);
-        getWindow().setStatusBarColor(Color.rgb(18,24,39));
-        getWindow().setNavigationBarColor(Color.rgb(18,24,39));
+        themeIndex = prefs.getInt("theme_index", 0);
+        getWindow().setStatusBarColor(Color.rgb(7,13,27));
+        getWindow().setNavigationBarColor(Color.rgb(7,13,27));
         selectedGame = prefs.getString("selected_game", "Lords Mobile");
         buildUi();
         findGameApps();
@@ -132,12 +154,13 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 35) root.setOnApplyWindowInsetsListener((v,insets) -> { v.setPadding(dp(20),dp(22)+insets.getSystemWindowInsetTop(),dp(20),dp(30)+insets.getSystemWindowInsetBottom()); return insets; });
         scroll.setFillViewport(true); scroll.setClipToPadding(false); scroll.addView(root); setContentView(scroll);
         LinearLayout hero = new LinearLayout(this); hero.setOrientation(LinearLayout.VERTICAL); hero.setPadding(dp(20),dp(20),dp(20),dp(20));
-        hero.setBackground(panel(Color.rgb(23,43,72),Color.rgb(55,91,139),22)); hero.setElevation(dp(5));
-        TextView eyebrow = new TextView(this); eyebrow.setText("KINGDOM COMMAND  /  TABLET EDITION"); eyebrow.setTextColor(Color.rgb(130,190,255)); eyebrow.setTextSize(10); eyebrow.setLetterSpacing(.13f); eyebrow.setTypeface(null,Typeface.BOLD); hero.addView(eyebrow);
-        TextView title = new TextView(this); title.setText("KINGDOM BOT"); title.setTextColor(Color.WHITE); title.setTextSize(30); title.setLetterSpacing(.02f); title.setTypeface(null,Typeface.BOLD); title.setPadding(0,dp(7),0,0); hero.addView(title);
-        TextView sub = new TextView(this); sub.setText("Your Lords Mobile command center"); sub.setTextColor(Color.rgb(190,207,230)); sub.setTextSize(13); sub.setPadding(0,dp(4),0,dp(14)); hero.addView(sub);
+        hero.setBackground(panel(Color.rgb(16,31,55),accent(),22)); hero.setElevation(dp(5));
+        TextView eyebrow = new TextView(this); eyebrow.setText("RALLYMAX  /  TABLET COMMAND CENTER"); eyebrow.setTextColor(accentLight()); eyebrow.setTextSize(10); eyebrow.setLetterSpacing(.13f); eyebrow.setTypeface(null,Typeface.BOLD); hero.addView(eyebrow);
+        TextView title = new TextView(this); title.setText("RALLYMAX"); title.setTextColor(Color.WHITE); title.setTextSize(30); title.setLetterSpacing(.02f); title.setTypeface(null,Typeface.BOLD); title.setPadding(0,dp(7),0,0); hero.addView(title);
+        TextView sub = new TextView(this); sub.setText("Your game command center"); sub.setTextColor(Color.rgb(190,207,230)); sub.setTextSize(13); sub.setPadding(0,dp(4),0,dp(14)); hero.addView(sub);
         status = new TextView(this); status.setText("READY  •  Scan for your game"); status.setTextColor(Color.rgb(158,240,196)); status.setTextSize(12); status.setTypeface(null,Typeface.BOLD); status.setPadding(dp(12),dp(11),dp(12),dp(11)); status.setBackground(panel(Color.rgb(18,57,58),Color.rgb(45,112,100),14)); hero.addView(status);
         root.addView(hero, new LinearLayout.LayoutParams(-1,-2));
+        addButton("🎨  CHANGE THEME  ·  "+THEME_NAMES[themeIndex].toUpperCase(), () -> showThemePicker());
         heading("UPDATES");
         addButton("CHECK FOR UPDATES", () -> {
             androidx.work.OneTimeWorkRequest request = new androidx.work.OneTimeWorkRequest.Builder(UpdateCheckWorker.class).build();
@@ -203,11 +226,11 @@ public class MainActivity extends Activity {
         d.setColor(fill); d.setCornerRadius(dp(radius)); d.setStroke(dp(1),stroke); return d;
     }
     private void heading(String s) {
-        TextView t = new TextView(this); t.setText(s); t.setTextColor(Color.rgb(130,190,255)); t.setTextSize(11); t.setLetterSpacing(.12f); t.setTypeface(null,Typeface.BOLD); t.setPadding(dp(2),dp(25),0,dp(11)); root.addView(t);
+        TextView t = new TextView(this); t.setText(s); t.setTextColor(accentLight()); t.setTextSize(11); t.setLetterSpacing(.12f); t.setTypeface(null,Typeface.BOLD); t.setPadding(dp(2),dp(25),0,dp(11)); root.addView(t);
     }
     private void addButton(String label, Runnable action) {
         Button b = new Button(this); b.setText(label); b.setAllCaps(false); b.setTextSize(13); b.setTypeface(null,Typeface.BOLD); b.setLetterSpacing(.015f); b.setTextColor(Color.WHITE);
-        b.setPadding(dp(14),0,dp(14),0); b.setBackground(panel(Color.rgb(35,91,151),Color.rgb(72,137,205),16)); b.setElevation(dp(2));
+        b.setPadding(dp(14),0,dp(14),0); b.setBackground(panel(accentDark(),accentLight(),16)); b.setElevation(dp(2));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1,dp(54)); p.bottomMargin=dp(10); root.addView(b,p); b.setOnClickListener(v -> action.run());
     }
     private void module(String name, String desc, Runnable action) {
@@ -217,7 +240,7 @@ public class MainActivity extends Activity {
         TextView title = new TextView(this); title.setText(name); title.setTextColor(Color.WHITE); title.setTextSize(16); title.setTypeface(null,Typeface.BOLD); words.addView(title);
         TextView detail = new TextView(this); detail.setText(desc); detail.setTextColor(Color.rgb(164,183,210)); detail.setTextSize(12); detail.setPadding(0,dp(4),0,0); words.addView(detail);
         card.addView(words,new LinearLayout.LayoutParams(0,-2,1));
-        TextView arrow = new TextView(this); arrow.setText("OPEN  ›"); arrow.setTextColor(Color.rgb(126,190,255)); arrow.setTextSize(10); arrow.setTypeface(null,Typeface.BOLD); arrow.setPadding(dp(10),0,0,0); card.addView(arrow);
+        TextView arrow = new TextView(this); arrow.setText("OPEN  ›"); arrow.setTextColor(accentLight()); arrow.setTextSize(10); arrow.setTypeface(null,Typeface.BOLD); arrow.setPadding(dp(10),0,0,0); card.addView(arrow);
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1,-2); p.bottomMargin=dp(9); root.addView(card,p);
         card.setOnClickListener(v -> action.run());
     }

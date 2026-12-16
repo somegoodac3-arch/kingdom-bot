@@ -4,7 +4,7 @@
     <queries>
         <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
     </queries>
-    <application android:theme="@android:style/Theme.Material.Light.NoActionBar" android:label="Kingdom Bot" android:allowBackup="false">
+    <application android:theme="@android:style/Theme.Material.Light.NoActionBar" android:label="RallyMax" android:allowBackup="false">
         <receiver android:name=".ShieldAlarmReceiver" android:exported="false"/>\n        <service android:name=".ScreenScanService" android:exported="false" android:foregroundServiceType="mediaProjection"/>
         <service android:name=".MacroAccessibilityService" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:exported="true">
             <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
