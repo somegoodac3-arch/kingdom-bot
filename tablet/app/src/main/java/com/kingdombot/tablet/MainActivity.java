@@ -50,6 +50,7 @@ public class MainActivity extends Activity {
     private final List<ResolveInfo> townshipApps = new ArrayList<>();
     private String selectedGame = "Lords Mobile";
     private TextView selectedGameLabel;
+    private Spinner gamePicker;
     private SharedPreferences prefs;
     private int actionDelay = 1000;
     private final ExecutorService aiExecutor=Executors.newSingleThreadExecutor();
@@ -75,6 +76,19 @@ public class MainActivity extends Activity {
         buildUi();
         findGameApps();
         requestNotificationPermission();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (prefs != null && selectedGameLabel != null) {
+            String detected = prefs.getString("selected_game", selectedGame);
+            if (!detected.equals(selectedGame)) {
+                selectedGame = detected;
+                selectedGameLabel.setText("Active game detected: " + selectedGame);
+                status.setText("Auto-switched to " + selectedGame + " profile.");
+                if (gamePicker != null) gamePicker.setSelection(selectedGame.equals("Township") ? 1 : 0);
+            }
+        }
     }
 
     private void requestNotificationPermission() {
@@ -106,7 +120,12 @@ public class MainActivity extends Activity {
         selectedGameLabel.setPadding(dp(15),dp(14),dp(15),dp(14));
         selectedGameLabel.setBackground(panel(Color.rgb(22,34,55),Color.rgb(43,64,94),16));
         root.addView(selectedGameLabel,new LinearLayout.LayoutParams(-1,-2));
-        Spinner gamePicker = new Spinner(this);
+        TextView autoSwitchNote = new TextView(this);
+        autoSwitchNote.setText("AUTO-SWITCH: detects Lords Mobile or Township when it becomes the active app. Enable Kingdom Bot accessibility service in Android Settings. Switching works while the service is enabled; taps still require the game to be visible.");
+        autoSwitchNote.setTextColor(Color.rgb(164,183,210)); autoSwitchNote.setTextSize(12);
+        autoSwitchNote.setPadding(dp(4),dp(8),dp(4),0);
+        root.addView(autoSwitchNote);
+        gamePicker = new Spinner(this);
         String[] games = {"Lords Mobile","Township"};
         ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, games);
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
