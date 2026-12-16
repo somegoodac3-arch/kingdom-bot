@@ -173,7 +173,8 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
         super.onActivityResult(requestCode,resultCode,data);
-        if(requestCode==CAPTURE_SCREEN && resultCode==RESULT_OK && data!=null) {\n            Intent service=new Intent(this,ScreenScanService.class);\n            service.putExtra("result_code",resultCode);\n            service.putExtra("projection_data",data);\n            if(Build.VERSION.SDK_INT>=26) startForegroundService(service); else startService(service);\n            status.setText("Live Auto OCR running. Screenshots are processed in memory only.");\n            return;\n        }\n        if(requestCode==PICK_OCR_FOLDER && resultCode==RESULT_OK && data!=null && data.getData()!=null) {
+        if(requestCode==CAPTURE_SCREEN && resultCode==RESULT_OK && data!=null) {
+            Intent service=new Intent(this,ScreenScanService.class);\n            service.putExtra("result_code",resultCode);\n            service.putExtra("projection_data",data);\n            if(Build.VERSION.SDK_INT>=26) startForegroundService(service); else startService(service);\n            status.setText("Live Auto OCR running. Screenshots are processed in memory only.");\n            return;\n        }\n        if(requestCode==PICK_OCR_FOLDER && resultCode==RESULT_OK && data!=null && data.getData()!=null) {
             Uri tree=data.getData();
             getContentResolver().takePersistableUriPermission(tree,Intent.FLAG_GRANT_READ_URI_PERMISSION);
             prefs.edit().putString("auto_ocr_tree",tree.toString()).apply();
@@ -205,7 +206,10 @@ public class MainActivity extends Activity {
             } catch(Exception e) { Toast.makeText(this,"Could not read image: "+e.getMessage(),Toast.LENGTH_LONG).show(); }
         }
     }
-    private void startLiveCapture() {\n        MediaProjectionManager manager=(MediaProjectionManager)getSystemService(MEDIA_PROJECTION_SERVICE);\n        startActivityForResult(manager.createScreenCaptureIntent(),CAPTURE_SCREEN);\n    }\n    private void chooseAutoOcrFolder() {
+    private void startLiveCapture() {
+        MediaProjectionManager manager=(MediaProjectionManager)getSystemService(MEDIA_PROJECTION_SERVICE);\n        startActivityForResult(manager.createScreenCaptureIntent(),CAPTURE_SCREEN);
+    }
+    private void chooseAutoOcrFolder() {
         Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
         pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         startActivityForResult(pick,PICK_OCR_FOLDER);
