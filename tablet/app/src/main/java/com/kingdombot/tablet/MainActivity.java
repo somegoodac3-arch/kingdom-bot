@@ -1,6 +1,9 @@
 package com.kingdombot.tablet;
 
 import android.app.Activity;
+import android.app.DownloadManager;
+import android.net.ConnectivityManager;
+import android.net.Network;
 import android.media.projection.MediaProjectionManager;
 import android.app.AlertDialog;
 import android.app.AlarmManager;
@@ -76,6 +79,7 @@ public class MainActivity extends Activity {
         buildUi();
         findGameApps();
         requestNotificationPermission();
+        UpdateCheckWorker.schedule(this);
     }
 
     @Override protected void onResume() {
@@ -113,6 +117,13 @@ public class MainActivity extends Activity {
         TextView sub = new TextView(this); sub.setText("Your Lords Mobile command center"); sub.setTextColor(Color.rgb(190,207,230)); sub.setTextSize(13); sub.setPadding(0,dp(4),0,dp(14)); hero.addView(sub);
         status = new TextView(this); status.setText("READY  •  Scan for your game"); status.setTextColor(Color.rgb(158,240,196)); status.setTextSize(12); status.setTypeface(null,Typeface.BOLD); status.setPadding(dp(12),dp(11),dp(12),dp(11)); status.setBackground(panel(Color.rgb(18,57,58),Color.rgb(45,112,100),14)); hero.addView(status);
         root.addView(hero, new LinearLayout.LayoutParams(-1,-2));
+        heading("UPDATES");
+        addButton("CHECK FOR UPDATES", () -> {
+            androidx.work.OneTimeWorkRequest request = new androidx.work.OneTimeWorkRequest.Builder(UpdateCheckWorker.class).build();
+            WorkManager.getInstance(this).enqueue(request);
+            status.setText("Checking GitHub for updates in the background...");
+            Toast.makeText(this,"Update check queued",Toast.LENGTH_SHORT).show();
+        });
         heading("GAME PROFILE");
         selectedGameLabel = new TextView(this);
         selectedGameLabel.setText("Selected game: " + selectedGame);
@@ -193,9 +204,14 @@ public class MainActivity extends Activity {
         AlertDialog dialog = new AlertDialog.Builder(this).setTitle(name+" checklist")
             .setMultiChoiceItems(tasks,checked,(d,which,isChecked)->prefs.edit().putBoolean("task_"+name+"_"+which,isChecked).apply())
             .setPositiveButton("DONE",null)
-            .setNeutralButton("RESET", (d,w)->{
+            .setNegativeButton("RESET", (d,w)->{
                 SharedPreferences.Editor e=prefs.edit();
-                for(int i=0;i<tasks.length;i++) e.remove("task_"+name+"_"+i);
+                for(int i=0;i<tasks.length;i++) e.putBoolean("task_"+name+"_"+i,false);
+                e.apply(); openChecklist(name,tasks);
+            })
+            .setNeutralButton("TICK ALL", (d,w)->{
+                SharedPreferences.Editor e=prefs.edit();
+                for(int i=0;i<tasks.length;i++) e.putBoolean("task_"+name+"_"+i,true);
                 e.apply(); openChecklist(name,tasks);
             }).create();
         dialog.show();
