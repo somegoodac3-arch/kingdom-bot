@@ -385,16 +385,25 @@ public class MainActivity extends Activity {
     private void showAiStatus() {
         String text=prefs.getString("last_ocr_text","");
         String lower=text.toLowerCase(Locale.ROOT);
-        StringBuilder advice=new StringBuilder("OFFLINE AI COMMANDER\\n\\n");
-        if(text.isEmpty()) advice.append("Scan the game screen with Live Auto OCR first, then ask again.");
+        StringBuilder advice=new StringBuilder("OFFLINE AI COMMANDER — "+selectedGame+"\\n\\n");
+        if(text.trim().isEmpty()) advice.append("No screen text yet. Start Live Auto OCR once and approve Android screen capture. OCR then runs on-device without internet.");
         else {
             boolean matched=false;
-            if(lower.contains("food") || lower.contains("stone") || lower.contains("timber") || lower.contains("ore")) { advice.append("• Resource screen detected: review production and collect available resources.\\n"); matched=true; }
-            if(lower.contains("research") || lower.contains("academy")) { advice.append("• Research screen detected: check the active research queue.\\n"); matched=true; }
-            if(lower.contains("training") || lower.contains("barracks")) { advice.append("• Troops screen detected: review training queue and hospital capacity.\\n"); matched=true; }
-            if(lower.contains("guild")) { advice.append("• Guild screen detected: check gifts and help requests.\\n"); matched=true; }
-            if(lower.contains("shield")) { advice.append("• Shield text found: verify expiry and set a reminder.\\n"); matched=true; }
-            if(!matched) advice.append("No known screen keywords matched. Review the OCR text manually.\\n");
+            if(selectedGame.equals("Township")) {
+                if(lower.contains("crop") || lower.contains("wheat") || lower.contains("corn") || lower.contains("carrot") || lower.contains("field")) { advice.append("• Township crops: check ready fields, replant empty plots, and prioritize crops needed by current orders.\\n"); matched=true; }
+                if(lower.contains("factory") || lower.contains("production") || lower.contains("goods")) { advice.append("• Factories: collect finished goods and queue items needed for trains or orders.\\n"); matched=true; }
+                if(lower.contains("train") || lower.contains("railroad") || lower.contains("orders")) { advice.append("• Trains and orders: check arrival status, load available requested goods, and send when ready.\\n"); matched=true; }
+                if(lower.contains("barn") || lower.contains("storage") || lower.contains("capacity")) { advice.append("• Barn: review storage capacity before collecting more goods.\\n"); matched=true; }
+                if(lower.contains("expansion") || lower.contains("land")) { advice.append("• Town expansion: review available land and required materials before spending resources.\\n"); matched=true; }
+            } else {
+                if(lower.contains("food") || lower.contains("stone") || lower.contains("timber") || lower.contains("ore")) { advice.append("• Resources: review production and collect available resources.\\n"); matched=true; }
+                if(lower.contains("research") || lower.contains("academy")) { advice.append("• Research: check the active research queue.\\n"); matched=true; }
+                if(lower.contains("training") || lower.contains("barracks")) { advice.append("• Troops: review training queue and hospital capacity.\\n"); matched=true; }
+                if(lower.contains("guild")) { advice.append("• Guild: check gifts and help requests.\\n"); matched=true; }
+                if(lower.contains("shield")) { advice.append("• Shield: verify expiry and set a reminder.\\n"); matched=true; }
+                if(lower.contains("building") || lower.contains("upgrade")) { advice.append("• Buildings: check upgrade timers and available construction queue.\\n"); matched=true; }
+            }
+            if(!matched) advice.append("No known screen keywords matched. Keep the game open and rescan, or review the OCR text manually.\\n");
             advice.append("\\nOCR TEXT:\\n").append(text);
         }
         new AlertDialog.Builder(this).setTitle("Offline AI Commander").setMessage(advice.toString()).setPositiveButton("OK",null).show();
