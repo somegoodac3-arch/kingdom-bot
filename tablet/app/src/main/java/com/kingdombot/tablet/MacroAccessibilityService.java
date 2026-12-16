@@ -37,9 +37,13 @@ public class MacroAccessibilityService extends AccessibilityService {
             } catch (PackageManager.NameNotFoundException ignored) {}
         }
         if (game != null) {
-            getSharedPreferences("kingdom_bot", MODE_PRIVATE).edit()
+            SharedPreferences prefs = getSharedPreferences("kingdom_bot", MODE_PRIVATE);
+            String previous = prefs.getString("selected_game", "Lords Mobile");
+            if (!game.equals(previous)) stopMacro();
+            prefs.edit()
                 .putString("selected_game", game)
                 .putString("active_game_package", pkg)
+                .putLong("last_game_detected", System.currentTimeMillis())
                 .apply();
         } else if (running) {
             // Never continue coordinate taps after the user leaves a recognized game.
