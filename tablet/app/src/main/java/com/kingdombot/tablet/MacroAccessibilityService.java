@@ -55,6 +55,18 @@ public class MacroAccessibilityService extends AccessibilityService {
     public static boolean isEnabled() { return instance != null; }
     public static boolean start(String plan, int delay) { return instance != null && instance.begin(plan, delay); }
     public static void stop() { if (instance != null) instance.stopMacro(); }
+    public static boolean tapAt(float x, float y) {
+        return instance != null && instance.dispatchSingleTap(x, y);
+    }
+    private boolean dispatchSingleTap(float x, float y) {
+        if (running || x < 0 || y < 0 ||
+            x >= getResources().getDisplayMetrics().widthPixels ||
+            y >= getResources().getDisplayMetrics().heightPixels) return false;
+        Path path = new Path(); path.moveTo(x, y);
+        GestureDescription gesture = new GestureDescription.Builder()
+            .addStroke(new GestureDescription.StrokeDescription(path, 0, 80)).build();
+        return dispatchGesture(gesture, null, null);
+    }
     private boolean begin(String plan, int delay) {
         points.clear();
         for (String line : plan.split("\\r?\\n")) {
