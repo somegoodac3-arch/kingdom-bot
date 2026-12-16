@@ -219,6 +219,13 @@ public class MainActivity extends Activity {
         module("AI Target Tap","Describe a visible button; AI finds its OCR area",()->askAiTargetTap());
         addButton("RUN SAVED MACRO",()->confirmRunMacro());
         addButton("SET MACRO DELAY: "+actionDelay+" MS",()->setActionDelay());
+        TextView disclaimer = new TextView(this);
+        disclaimer.setText("RALLYMAX IS AN INDEPENDENT, UNOFFICIAL APP. It is not affiliated with, endorsed by, or sponsored by IGG or Lords Mobile. Game names belong to their respective owners. Review the game's rules before using automation features.");
+        disclaimer.setTextColor(Color.rgb(145,160,184));
+        disclaimer.setTextSize(11);
+        disclaimer.setGravity(android.view.Gravity.CENTER);
+        disclaimer.setPadding(dp(8),dp(22),dp(8),dp(10));
+        root.addView(disclaimer,new LinearLayout.LayoutParams(-1,-2));
 
     }
     private android.graphics.drawable.GradientDrawable panel(int fill,int stroke,int radius) {
