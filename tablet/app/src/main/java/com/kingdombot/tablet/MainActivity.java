@@ -47,6 +47,9 @@ public class MainActivity extends Activity {
     private LinearLayout root;
     private TextView status, delayLabel;
     private final List<ResolveInfo> lordsApps = new ArrayList<>();
+    private final List<ResolveInfo> townshipApps = new ArrayList<>();
+    private String selectedGame = "Lords Mobile";
+    private TextView selectedGameLabel;
     private SharedPreferences prefs;
     private int actionDelay = 1000;
     private final ExecutorService aiExecutor=Executors.newSingleThreadExecutor();
@@ -68,8 +71,9 @@ public class MainActivity extends Activity {
         actionDelay = prefs.getInt("action_delay_ms", 1000);
         getWindow().setStatusBarColor(Color.rgb(18,24,39));
         getWindow().setNavigationBarColor(Color.rgb(18,24,39));
+        selectedGame = prefs.getString("selected_game", "Lords Mobile");
         buildUi();
-        findLordsApps();
+        findGameApps();
         requestNotificationPermission();
     }
 
@@ -95,6 +99,51 @@ public class MainActivity extends Activity {
         TextView sub = new TextView(this); sub.setText("Your Lords Mobile command center"); sub.setTextColor(Color.rgb(190,207,230)); sub.setTextSize(13); sub.setPadding(0,dp(4),0,dp(14)); hero.addView(sub);
         status = new TextView(this); status.setText("READY  •  Scan for your game"); status.setTextColor(Color.rgb(158,240,196)); status.setTextSize(12); status.setTypeface(null,Typeface.BOLD); status.setPadding(dp(12),dp(11),dp(12),dp(11)); status.setBackground(panel(Color.rgb(18,57,58),Color.rgb(45,112,100),14)); hero.addView(status);
         root.addView(hero, new LinearLayout.LayoutParams(-1,-2));
+        heading("GAME PROFILE");
+        selectedGameLabel = new TextView(this);
+        selectedGameLabel.setText("Selected game: " + selectedGame);
+        selectedGameLabel.setTextColor(Color.WHITE); selectedGameLabel.setTextSize(15);
+        selectedGameLabel.setPadding(dp(15),dp(14),dp(15),dp(14));
+        selectedGameLabel.setBackground(panel(Color.rgb(22,34,55),Color.rgb(43,64,94),16));
+        root.addView(selectedGameLabel,new LinearLayout.LayoutParams(-1,-2));
+        Spinner gamePicker = new Spinner(this);
+        String[] games = {"Lords Mobile","Township"};
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, games);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        gamePicker.setAdapter(adapter);
+        gamePicker.setSelection(selectedGame.equals("Township") ? 1 : 0);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1,dp(52)); sp.topMargin=dp(8); root.addView(gamePicker,sp);
+        gamePicker.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            boolean first = true;
+            @Override public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                String next = games[position];
+                if (first) { first=false; return; }
+                selectedGame = next;
+                prefs.edit().putString("selected_game",selectedGame).apply();
+                selectedGameLabel.setText("Selected game: " + selectedGame);
+                findGameApps();
+                status.setText(selectedGame + " profile selected.");
+            }
+            @Override public void onNothingSelected(AdapterView<?> parent) {}
+        });
+        addButton("RESCAN INSTALLED GAMES", () -> findGameApps());
+        addButton("LAUNCH SELECTED GAME", () -> launchSelectedGame());
+        heading("SCREEN READING & AI");
+        module("Live Auto OCR","Read the active game screen in memory",()->startLiveCapture());
+        module("Scan Screenshot","Choose a screenshot for on-device OCR",()->showOcrStatus());
+        module("Online AI Commander","Ask Gemini about the selected game",()->askOnlineAi());
+        module("Offline AI Commander","On-device rule-based suggestions",()->showAiStatus());
+        addButton("SET ONLINE AI API KEY",()->setOnlineAiKey());
+        heading("GAME TOOLS");
+        module("City / Kingdom Tasks","Saved progress checklist",()->openChecklist(selectedGame.equals("Township")?"Township City":"Kingdom",selectedGame.equals("Township")?new String[]{"Check crop fields","Collect factory goods","Check trains and orders","Review barn storage","Expand town"}:KINGDOM));
+        module("Production / Troops","Game progress checklist",()->openChecklist(selectedGame.equals("Township")?"Township Production":"Troops",selectedGame.equals("Township")?new String[]{"Check factory queues","Collect finished goods","Prepare train orders","Review animal feed"}:TROOPS));
+        module("Quests & Events","Track daily goals",()->openChecklist("Quests",QUESTS));
+        module("Community","Track guild/community tasks",()->openChecklist("Community",GUILD));
+        module("Shield Reminder","Local reminder timer",()->openShield());
+        module("Tap Macros","User-approved coordinate taps; keep game visible",()->openMacro());
+        addButton("RUN SAVED MACRO",()->confirmRunMacro());
+        addButton("SET MACRO DELAY: "+actionDelay+" MS",()->setActionDelay());
+
     }
     private android.graphics.drawable.GradientDrawable panel(int fill,int stroke,int radius) {
         android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
