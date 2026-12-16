@@ -5,6 +5,8 @@ import android.graphics.Path;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.accessibility.AccessibilityEvent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.widget.Toast;
 import java.util.ArrayList;
 import java.util.List;
@@ -16,7 +18,34 @@ public class MacroAccessibilityService extends AccessibilityService {
     private boolean running;
     private int index, delayMs = 1000;
     @Override public void onServiceConnected() { super.onServiceConnected(); instance = this; }
-    @Override public void onAccessibilityEvent(AccessibilityEvent event) {}
+    @Override public void onAccessibilityEvent(AccessibilityEvent event) {
+        if (event == null || (event.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+                && event.getEventType() != AccessibilityEvent.TYPE_WINDOWS_CHANGED)) return;
+        CharSequence packageName = event.getPackageName();
+        if (packageName == null) return;
+        String pkg = packageName.toString().toLowerCase(java.util.Locale.ROOT);
+        String game = null;
+        if (pkg.contains("township")) game = "Township";
+        else if (pkg.contains("lordsmobile") || pkg.contains("lords.mobile")) game = "Lords Mobile";
+        else {
+            try {
+                CharSequence label = getPackageManager().getApplicationLabel(
+                    getPackageManager().getApplicationInfo(pkg, 0));
+                String name = label.toString().toLowerCase(java.util.Locale.ROOT);
+                if (name.contains("township")) game = "Township";
+                else if (name.contains("lords mobile")) game = "Lords Mobile";
+            } catch (PackageManager.NameNotFoundException ignored) {}
+        }
+        if (game != null) {
+            getSharedPreferences("kingdom_bot", MODE_PRIVATE).edit()
+                .putString("selected_game", game)
+                .putString("active_game_package", pkg)
+                .apply();
+        } else if (running) {
+            // Never continue coordinate taps after the user leaves a recognized game.
+            stopMacro();
+        }
+    }
     @Override public void onInterrupt() { stopMacro(); }
     @Override public void onDestroy() { stopMacro(); if (instance == this) instance = null; super.onDestroy(); }
     public static boolean isEnabled() { return instance != null; }
