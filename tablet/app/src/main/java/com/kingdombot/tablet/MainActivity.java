@@ -162,6 +162,12 @@ public class MainActivity extends Activity {
             }).setNeutralButton("ENABLE ACCESSIBILITY",(d,w)->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))
             .setNegativeButton("CANCEL",null).show();
     }
+    private void setActionDelay() {
+        EditText value=new EditText(this); value.setInputType(InputType.TYPE_CLASS_NUMBER); value.setText(String.valueOf(actionDelay));
+        new AlertDialog.Builder(this).setTitle("Macro tap delay").setMessage("Choose 100 to 10000 milliseconds.").setView(value)
+            .setPositiveButton("SAVE",(d,w)->{try{int n=Integer.parseInt(value.getText().toString().trim());if(n<100||n>10000)throw new Exception();actionDelay=n;prefs.edit().putInt("action_delay_ms",n).apply();Toast.makeText(this,"Delay saved: "+n+" ms",Toast.LENGTH_SHORT).show();}catch(Exception e){Toast.makeText(this,"Enter 100–10000 ms.",Toast.LENGTH_LONG).show();}})
+            .setNegativeButton("CANCEL",null).show();
+    }
     private void confirmRunMacro() {
         String plan=prefs.getString("macro_plan","");
         if(plan.trim().isEmpty()) { Toast.makeText(this,"Save a coordinate macro first.",Toast.LENGTH_LONG).show(); return; }
@@ -243,7 +249,7 @@ public class MainActivity extends Activity {
     private String buildAiPrompt() {
         String ocr=prefs.getString("last_ocr_text","");
         if(ocr.trim().isEmpty()) ocr="No OCR text is available yet. Ask the user to start live OCR or scan a screenshot.";
-        return "You are Kingdom Bot AI Commander for Lords Mobile. Analyze the OCR text from the player's current game screen. Give concise, practical, safe next-step suggestions. Do not claim to see information absent from OCR. Do not claim to perform actions. Never invent timers, quantities, troop counts, or coordinates. If screen context is unclear, say what screen or screenshot is needed. Keep actions as suggestions for user approval.\n\nCURRENT OCR TEXT:\n"+ocr;
+        return "You are Kingdom Bot AI Commander for "+selectedGame+". Analyze the OCR text from the player's current game screen. Give concise, practical, safe next-step suggestions. Do not claim to see information absent from OCR. Do not claim to perform actions. Never invent timers, quantities, troop counts, or coordinates. If screen context is unclear, say what screen or screenshot is needed. Keep actions as suggestions for user approval.\n\nCURRENT OCR TEXT:\n"+ocr;
     }
     private void askOnlineAi() {
         String key=prefs.getString("gemini_api_key","");
@@ -325,8 +331,8 @@ public class MainActivity extends Activity {
         }
         new AlertDialog.Builder(this).setTitle("Offline AI Commander").setMessage(advice.toString()).setPositiveButton("OK",null).show();
     }
-    private void findLordsApps() {
-        lordsApps.clear();
+    private void findGameApps() {
+        lordsApps.clear(); townshipApps.clear();
         Intent query = new Intent(Intent.ACTION_MAIN); query.addCategory(Intent.CATEGORY_LAUNCHER);
         PackageManager pm = getPackageManager();
         List<ResolveInfo> all = pm.queryIntentActivities(query,0);
@@ -334,18 +340,23 @@ public class MainActivity extends Activity {
             String label = String.valueOf(r.loadLabel(pm)).toLowerCase(Locale.ROOT);
             String pkg = r.activityInfo.packageName.toLowerCase(Locale.ROOT);
             if (label.contains("lords mobile") || pkg.contains("lordsmobile")) lordsApps.add(r);
+            if (label.contains("township") || pkg.contains("township")) townshipApps.add(r);
         }
-        Collections.sort(lordsApps,(a,b)->String.valueOf(a.loadLabel(pm)).compareToIgnoreCase(String.valueOf(b.loadLabel(pm))));
-        status.setText(lordsApps.size()+" Lords Mobile launcher entr"+(lordsApps.size()==1?"y":"ies")+" visible in this Android profile.");
+        Comparator<ResolveInfo> byName=(a,b)->String.valueOf(a.loadLabel(pm)).compareToIgnoreCase(String.valueOf(b.loadLabel(pm)));
+        Collections.sort(lordsApps,byName); Collections.sort(townshipApps,byName);
+        List<ResolveInfo> found=selectedGame.equals("Township")?townshipApps:lordsApps;
+        status.setText(found.size()+" "+selectedGame+" launcher entr"+(found.size()==1?"y":"ies")+" found in this Android profile.");
     }
-    private void launchLord(int index) {
-        if (lordsApps.isEmpty()) { findLordsApps(); Toast.makeText(this,"Original Lords Mobile was not detected. Open it once, then rescan.",Toast.LENGTH_LONG).show(); return; }
-        ResolveInfo r = lordsApps.get(0);
-        Intent launch = new Intent(Intent.ACTION_MAIN); launch.addCategory(Intent.CATEGORY_LAUNCHER);
+    private void launchSelectedGame() {
+        List<ResolveInfo> found=selectedGame.equals("Township")?townshipApps:lordsApps;
+        if(found.isEmpty()) { findGameApps(); Toast.makeText(this,selectedGame+" was not detected. Install it in this Android profile, then rescan.",Toast.LENGTH_LONG).show(); return; }
+        ResolveInfo r=found.get(0);
+        Intent launch=new Intent(Intent.ACTION_MAIN); launch.addCategory(Intent.CATEGORY_LAUNCHER);
         launch.setClassName(r.activityInfo.packageName,r.activityInfo.name); launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try { startActivity(launch); status.setText("Launching "+r.loadLabel(getPackageManager())); }
         catch(Exception e) { Toast.makeText(this,"Could not launch game: "+e.getMessage(),Toast.LENGTH_LONG).show(); }
     }
+    private void launchLord(int index) { selectedGame="Lords Mobile"; launchSelectedGame(); }
     private void openCloneHelp() {
         new AlertDialog.Builder(this).setTitle("OnePlus cloned game")
           .setMessage("This build is configured for one Lords Mobile account.")
