@@ -45,6 +45,18 @@ import androidx.work.PeriodicWorkRequest;
 import androidx.work.WorkManager;
 import java.util.concurrent.TimeUnit;
 import java.util.*;
+import com.google.firebase.FirebaseApp;
+import com.google.firebase.ai.FirebaseAI;
+import com.google.firebase.ai.GenerativeBackend;
+import com.google.firebase.ai.GenerativeModel;
+import com.google.firebase.ai.java.GenerativeModelFutures;
+import com.google.firebase.ai.type.Content;
+import com.google.firebase.ai.type.GenerateContentResponse;
+import com.google.firebase.appcheck.FirebaseAppCheck;
+import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory;
+import com.google.common.util.concurrent.Futures;
+import com.google.common.util.concurrent.FutureCallback;
+import com.google.common.util.concurrent.ListenableFuture;
 
 public class MainActivity extends Activity {
     private LinearLayout root;
@@ -71,6 +83,10 @@ public class MainActivity extends Activity {
     
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        FirebaseApp.initializeApp(this);
+        try {
+            FirebaseAppCheck.getInstance().installAppCheckProviderFactory(DebugAppCheckProviderFactory.getInstance());
+        } catch (Exception ignored) { }
         prefs = getSharedPreferences("kingdom_bot", MODE_PRIVATE);
         actionDelay = prefs.getInt("action_delay_ms", 1000);
         getWindow().setStatusBarColor(Color.rgb(18,24,39));
@@ -317,21 +333,32 @@ public class MainActivity extends Activity {
         startActivityForResult(pick,PICK_OCR_FOLDER);
     }
     private void setOnlineAiKey() {
-        EditText key=new EditText(this);
-        key.setSingleLine(true);
-        key.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        key.setHint("Paste Gemini API key here");
-        key.setText(prefs.getString("gemini_api_key",""));
-        new AlertDialog.Builder(this).setTitle("Connect Google AI")
-            .setMessage("1. Tap OPEN GOOGLE AI STUDIO and sign in with your Google account.\n2. Create a Gemini API key.\n3. Return here, paste the key, and tap SAVE.\n\nThe Google sign-in happens on Google's website. Kingdom Bot stores the API key locally on this device; never share it.")
-            .setView(key)
-            .setPositiveButton("SAVE",(d,w)->{
-                String value=key.getText().toString().trim();
-                if(value.isEmpty()) { prefs.edit().remove("gemini_api_key").apply(); Toast.makeText(this,"Online AI key cleared.",Toast.LENGTH_SHORT).show(); }
-                else { prefs.edit().putString("gemini_api_key",value).apply(); Toast.makeText(this,"Gemini key saved on this device.",Toast.LENGTH_SHORT).show(); }
-            })
-            .setNeutralButton("OPEN GOOGLE AI STUDIO",(d,w)->openUrl("https://aistudio.google.com/app/apikey"))
-            .setNegativeButton("CANCEL",null).show();
+        new AlertDialog.Builder(this).setTitle("Firebase Gemini AI")
+            .setMessage("Firebase AI Logic is configured for this app. No API key is needed here. Connect the Firebase project and register this app's App Check debug token to enable online AI.")
+            .setPositiveButton("OK",null).show();
+    }
+    private void generateWithFirebaseAi(String prompt, java.util.function.Consumer<String> onSuccess,
+                                        java.util.function.Consumer<String> onError) {
+        try {
+            GenerativeModel base = FirebaseAI.getInstance(GenerativeBackend.googleAI())
+                    .generativeModel("gemini-3.8-flash");
+            GenerativeModelFutures model = GenerativeModelFutures.from(base);
+            Content content = new Content.Builder().addText(prompt).build();
+            ListenableFuture<GenerateContentResponse> future = model.generateContent(content);
+            Futures.addCallback(future, new FutureCallback<GenerateContentResponse>() {
+                @Override public void onSuccess(GenerateContentResponse response) {
+                    String answer = response == null ? null : response.getText();
+                    if (answer == null || answer.trim().isEmpty()) onError.accept("Gemini returned an empty answer.");
+                    else onSuccess.accept(answer.trim());
+                }
+                @Override public void onFailure(Throwable error) {
+                    String message = error.getMessage();
+                    onError.accept(message == null ? "Firebase AI request failed." : message);
+                }
+            }, aiExecutor);
+        } catch (Exception error) {
+            onError.accept(error.getMessage() == null ? "Firebase AI could not start." : error.getMessage());
+        }
     }
     private String buildAiPrompt() {
         String ocr=prefs.getString("last_ocr_text","");
@@ -339,63 +366,17 @@ public class MainActivity extends Activity {
         return "You are Kingdom Bot AI Commander for "+selectedGame+". Analyze the OCR text from the player's current game screen. Give concise, practical, safe next-step suggestions. Do not claim to see information absent from OCR. Do not claim to perform actions. Never invent timers, quantities, troop counts, or coordinates. If screen context is unclear, say what screen or screenshot is needed. Keep actions as suggestions for user approval.\n\nCURRENT OCR TEXT:\n"+ocr;
     }
     private void askOnlineAi() {
-        String key=prefs.getString("gemini_api_key","");
-        if(key.isEmpty()) {
-            new AlertDialog.Builder(this).setTitle("Online AI not configured")
-                .setMessage("Add a Gemini API key first. Offline AI works without internet or a key.")
-                .setPositiveButton("SET KEY",(d,w)->setOnlineAiKey()).setNegativeButton("CANCEL",null).show();
-            return;
-        }
-        status.setText("Online AI is thinking...");
-        addAiDialog("Online AI", "Connecting...");
-        aiExecutor.execute(()->{
-            HttpURLConnection connection=null;
-            try {
-                String encoded=URLEncoder.encode(key,"UTF-8");
-                URL url=new URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key="+encoded);
-                connection=(HttpURLConnection)url.openConnection();
-                connection.setRequestMethod("POST");
-                connection.setConnectTimeout(15000);
-                connection.setReadTimeout(30000);
-                connection.setDoOutput(true);
-                connection.setRequestProperty("Content-Type","application/json; charset=utf-8");
-                JSONObject part=new JSONObject().put("text",buildAiPrompt());
-                JSONArray parts=new JSONArray().put(part);
-                JSONObject content=new JSONObject().put("parts",parts);
-                JSONObject body=new JSONObject().put("contents",new JSONArray().put(content))
-                    .put("generationConfig",new JSONObject().put("temperature",0.35).put("maxOutputTokens",700));
-                try(OutputStream os=connection.getOutputStream()){ os.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
-                int code=connection.getResponseCode();
-                InputStream stream=code>=200&&code<300?connection.getInputStream():connection.getErrorStream();
-                StringBuilder raw=new StringBuilder();
-                try(BufferedReader reader=new BufferedReader(new InputStreamReader(stream,StandardCharsets.UTF_8))){
-                    String line; while((line=reader.readLine())!=null) raw.append(line);
-                }
-                JSONObject response=new JSONObject(raw.toString());
-                if(code<200||code>=300) {
-                    String message=response.optJSONObject("error")!=null?response.getJSONObject("error").optString("message","HTTP "+code):"HTTP "+code;
-                    throw new Exception(message);
-                }
-                JSONArray candidates=response.optJSONArray("candidates");
-                if(candidates==null||candidates.length()==0) throw new Exception("AI returned no answer. Try again.");
-                JSONObject answerContent=candidates.getJSONObject(0).optJSONObject("content");
-                JSONArray answerParts=answerContent==null?null:answerContent.optJSONArray("parts");
-                StringBuilder answer=new StringBuilder();
-                if(answerParts!=null) for(int i=0;i<answerParts.length();i++) answer.append(answerParts.getJSONObject(i).optString("text",""));
-                if(answer.length()==0) throw new Exception("AI returned an empty answer.");
-                String result=answer.toString().trim();
-                mainHandler.post(()->{
-                    status.setText("Online AI response ready.");
-                    new AlertDialog.Builder(this).setTitle("Online AI Commander").setMessage(result).setPositiveButton("OK",null).show();
-                });
-            } catch(Exception e) {
-                String error=e.getMessage()==null?"Connection failed":e.getMessage();
-                mainHandler.post(()->{
-                    status.setText("Online AI unavailable. Offline AI is still ready.");
-                    new AlertDialog.Builder(this).setTitle("Online AI error").setMessage(error+"\n\nYou can use ASK OFFLINE AI without internet.").setPositiveButton("USE OFFLINE AI",(d,w)->showAiStatus()).setNegativeButton("CLOSE",null).show();
-                });
-            } finally { if(connection!=null) connection.disconnect(); }
-        });
+        status.setText("Firebase Gemini AI is thinking...");
+        addAiDialog("Online AI", "Connecting to Gemini Developer API...");
+        generateWithFirebaseAi(buildAiPrompt(), result -> mainHandler.post(() -> {
+            status.setText("Online AI response ready.");
+            new AlertDialog.Builder(this).setTitle("Online AI Commander").setMessage(result).setPositiveButton("OK",null).show();
+        }), error -> mainHandler.post(() -> {
+            status.setText("Online AI unavailable. Offline AI is still ready.");
+            new AlertDialog.Builder(this).setTitle("Firebase AI error")
+                .setMessage(error + "\n\nIf this is an App Check error, register the app's debug token in Firebase Console.")
+                .setPositiveButton("USE OFFLINE AI",(d,w)->showAiStatus()).setNegativeButton("CLOSE",null).show();
+        }));
     }
     private void addAiDialog(String title,String message) {
         // A short status dialog; the completed response is shown when the network request finishes.
@@ -479,78 +460,56 @@ public class MainActivity extends Activity {
             return;
         }
         status.setText("AI is locating the target...");
-        aiExecutor.execute(()->{
+        aiExecutor.execute(() -> {
             try {
                 JSONArray boxes=new JSONArray(raw);
-                String chosen=null;
-                String key=prefs.getString("gemini_api_key","");
-                if(!key.isEmpty()) {
-                    HttpURLConnection connection=null;
-                    try {
-                        StringBuilder labels=new StringBuilder();
-                        for(int i=0;i<boxes.length();i++) labels.append(i+1).append(". ").append(boxes.getJSONObject(i).optString("text","")).append("\n");
-                        String prompt="You control a game UI using OCR labels. User instruction: "+instruction+
-                            "\nGame: "+selectedGame+"\nVisible OCR labels:\n"+labels+
-                            "\nChoose only the single label that best matches the user's requested visible target. Return only the exact label text copied from the list. If no safe clear match, return NONE. Do not invent labels.";
-                        URL url=new URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key="+URLEncoder.encode(key,"UTF-8"));
-                        connection=(HttpURLConnection)url.openConnection();
-                        connection.setRequestMethod("POST"); connection.setConnectTimeout(12000); connection.setReadTimeout(20000);
-                        connection.setDoOutput(true); connection.setRequestProperty("Content-Type","application/json; charset=utf-8");
-                        JSONObject body=new JSONObject().put("contents",new JSONArray().put(new JSONObject().put("parts",new JSONArray().put(new JSONObject().put("text",prompt)))));
-                        try(OutputStream os=connection.getOutputStream()){os.write(body.toString().getBytes(StandardCharsets.UTF_8));}
-                        int code=connection.getResponseCode();
-                        InputStream stream=code>=200&&code<300?connection.getInputStream():connection.getErrorStream();
-                        StringBuilder responseText=new StringBuilder();
-                        try(BufferedReader br=new BufferedReader(new InputStreamReader(stream,StandardCharsets.UTF_8))){String line;while((line=br.readLine())!=null)responseText.append(line);}
-                        if(code<200||code>=300) throw new Exception("AI request failed (HTTP "+code+").");
-                        JSONObject response=new JSONObject(responseText.toString());
-                        chosen=response.getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts").getJSONObject(0).optString("text","").trim();
-                    } finally {if(connection!=null)connection.disconnect();}
-                }
-                int found=-1;
-                if(chosen!=null && !chosen.equalsIgnoreCase("NONE")) {
-                    String wanted=chosen.toLowerCase(Locale.ROOT);
-                    for(int i=0;i<boxes.length();i++) {
-                        String label=boxes.getJSONObject(i).optString("text","").trim();
-                        if(label.equalsIgnoreCase(chosen.trim()) || label.toLowerCase(Locale.ROOT).contains(wanted) || wanted.contains(label.toLowerCase(Locale.ROOT))) {found=i;break;}
+                StringBuilder labels=new StringBuilder();
+                for(int i=0;i<boxes.length();i++) labels.append(i+1).append(". ").append(boxes.getJSONObject(i).optString("text","")).append("\\n");
+                String prompt="You help locate a game UI target using OCR labels. User instruction: "+instruction+
+                    "\\nGame: "+selectedGame+"\\nVisible OCR labels:\\n"+labels+
+                    "\\nChoose only the single label that best matches the requested visible target. Return only exact label text from the list. If no safe clear match, return NONE. Do not invent labels.";
+                generateWithFirebaseAi(prompt, chosen -> {
+                    int found=-1;
+                    String wanted=chosen.trim().toLowerCase(Locale.ROOT);
+                    if(!wanted.equals("none")) {
+                        for(int i=0;i<boxes.length();i++) {
+                            String label=boxes.optJSONObject(i).optString("text","").trim().toLowerCase(Locale.ROOT);
+                            if(!label.isEmpty() && (label.equals(wanted) || label.contains(wanted) || wanted.contains(label))) { found=i; break; }
+                        }
                     }
-                } else {
-                    String wanted=instruction.toLowerCase(Locale.ROOT);
-                    for(int i=0;i<boxes.length();i++) {
-                        String label=boxes.getJSONObject(i).optString("text","").toLowerCase(Locale.ROOT);
-                        if(label.contains(wanted) || wanted.contains(label)) {found=i;break;}
+                    if(found<0) {
+                        mainHandler.post(()->new AlertDialog.Builder(this).setTitle("Target not found")
+                            .setMessage("Gemini couldn't identify a clear matching OCR label. Try the exact visible button text.")
+                            .setPositiveButton("OK",null).show());
+                        return;
                     }
-                }
-                if(found<0) throw new Exception("Couldn't identify a clear matching OCR label. Try the exact visible button text.");
-                JSONObject box=boxes.getJSONObject(found);
-                String label=box.optString("text","target");
-                float x=(box.optInt("left")+box.optInt("right"))/2f;
-                float y=(box.optInt("top")+box.optInt("bottom"))/2f;
-                final float tapX=x,tapY=y;
-                mainHandler.post(()->{
-                    status.setText("Target found: "+label);
-                    new AlertDialog.Builder(this).setTitle("Confirm AI tap")
-                        .setMessage("Target: "+label+"\nTap position: "+Math.round(tapX)+", "+Math.round(tapY)+
-                            "\n\nCheck that this is the correct game button. Nothing is tapped until you confirm.")
-                        .setPositiveButton("TAP",(dialog,which)->{
-                            if(!MacroAccessibilityService.isEnabled()) {
-                                new AlertDialog.Builder(this).setTitle("Accessibility required")
-                                    .setMessage("Enable Kingdom Bot in Android Accessibility settings to tap the game screen.")
-                                    .setPositiveButton("OPEN SETTINGS",(dd,ww)->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))
-                                    .setNegativeButton("CANCEL",null).show();
-                            } else {
-                                boolean ok=MacroAccessibilityService.tapAt(tapX,tapY);
-                                status.setText(ok?"AI target tap sent.":"Tap failed. Keep the game visible and stop any running macro.");
-                                Toast.makeText(this,ok?"Tap sent":"Tap unavailable",Toast.LENGTH_LONG).show();
-                            }
-                        }).setNegativeButton("CANCEL",null).show();
-                });
+                    JSONObject box=boxes.optJSONObject(found);
+                    float x=(box.optInt("left")+box.optInt("right"))/2f;
+                    float y=(box.optInt("top")+box.optInt("bottom"))/2f;
+                    String label=box.optString("text","target");
+                    mainHandler.post(()->{
+                        status.setText("Target found: "+label);
+                        new AlertDialog.Builder(this).setTitle("Confirm AI tap")
+                            .setMessage("Target: "+label+"\\nTap position: "+Math.round(x)+", "+Math.round(y)+
+                                "\\n\\nCheck that this is the correct game button. Nothing is tapped until you confirm.")
+                            .setPositiveButton("TAP",(dialog,which)->{
+                                if(!MacroAccessibilityService.isEnabled()) {
+                                    new AlertDialog.Builder(this).setTitle("Accessibility required")
+                                        .setMessage("Enable Kingdom Bot in Android Accessibility settings to tap the game screen.")
+                                        .setPositiveButton("OPEN SETTINGS",(dd,ww)->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))
+                                        .setNegativeButton("CANCEL",null).show();
+                                } else {
+                                    boolean ok=MacroAccessibilityService.tapAt(x,y);
+                                    status.setText(ok?"AI target tap sent.":"Tap failed. Keep the game visible and stop any running macro.");
+                                    Toast.makeText(this,ok?"Tap sent":"Tap unavailable",Toast.LENGTH_LONG).show();
+                                }
+                            }).setNegativeButton("CANCEL",null).show();
+                    });
+                }, error -> mainHandler.post(()->new AlertDialog.Builder(this).setTitle("AI target error")
+                    .setMessage(error).setPositiveButton("OK",null).show()));
             } catch(Exception e) {
-                String message=e.getMessage()==null?"Could not locate target.":e.getMessage();
-                mainHandler.post(()->{
-                    status.setText("AI target not found.");
-                    new AlertDialog.Builder(this).setTitle("Target not found").setMessage(message).setPositiveButton("OK",null).show();
-                });
+                String message=e.getMessage()==null?"Could not read OCR locations.":e.getMessage();
+                mainHandler.post(()->new AlertDialog.Builder(this).setTitle("Target not found").setMessage(message).setPositiveButton("OK",null).show());
             }
         });
     }
