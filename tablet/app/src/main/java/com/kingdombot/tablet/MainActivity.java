@@ -70,6 +70,7 @@ public class MainActivity extends Activity {
     private int actionDelay = 1000;
     private boolean firebaseReady = false;
     private int themeIndex = 0;
+    private boolean experimentalMode = false;
     private static final String[] THEME_NAMES = {"Blue", "Purple", "Gold", "Green", "Red", "Pink", "Cyan"};
     private static final int[] THEME_COLORS = {
         Color.rgb(40,150,255), Color.rgb(166,105,255), Color.rgb(245,185,55),
@@ -116,6 +117,7 @@ public class MainActivity extends Activity {
         prefs = getSharedPreferences("rallymax", MODE_PRIVATE);
         actionDelay = prefs.getInt("action_delay_ms", 1000);
         themeIndex = prefs.getInt("theme_index", 0);
+        experimentalMode = prefs.getBoolean("experimental_mode", false);
         getWindow().setStatusBarColor(Color.rgb(7,13,27));
         getWindow().setNavigationBarColor(Color.rgb(7,13,27));
         selectedGame = prefs.getString("selected_game", "Lords Mobile");
@@ -150,17 +152,42 @@ public class MainActivity extends Activity {
         root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(20),dp(22),dp(20),dp(30));
         root.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-            new int[]{Color.rgb(9,16,31),Color.rgb(17,29,51),Color.rgb(10,20,37)}));
+            new int[]{Color.rgb(3,9,22),Color.rgb(8,24,48),Color.rgb(4,12,29)}));
         if (Build.VERSION.SDK_INT >= 35) root.setOnApplyWindowInsetsListener((v,insets) -> { v.setPadding(dp(20),dp(22)+insets.getSystemWindowInsetTop(),dp(20),dp(30)+insets.getSystemWindowInsetBottom()); return insets; });
         scroll.setFillViewport(true); scroll.setClipToPadding(false); scroll.addView(root); setContentView(scroll);
         LinearLayout hero = new LinearLayout(this); hero.setOrientation(LinearLayout.VERTICAL); hero.setPadding(dp(20),dp(20),dp(20),dp(20));
-        hero.setBackground(panel(Color.rgb(16,31,55),accent(),22)); hero.setElevation(dp(5));
+        hero.setBackground(panel(Color.rgb(8,28,58),accentLight(),26)); hero.setElevation(dp(9));
         TextView eyebrow = new TextView(this); eyebrow.setText("RALLYMAX V1  /  TABLET COMMAND CENTER"); eyebrow.setTextColor(accentLight()); eyebrow.setTextSize(10); eyebrow.setLetterSpacing(.13f); eyebrow.setTypeface(null,Typeface.BOLD); hero.addView(eyebrow);
-        TextView title = new TextView(this); title.setText("RALLYMAX V1"); title.setTextColor(Color.WHITE); title.setTextSize(30); title.setLetterSpacing(.02f); title.setTypeface(null,Typeface.BOLD); title.setPadding(0,dp(7),0,0); hero.addView(title);
-        TextView sub = new TextView(this); sub.setText("Your game command center"); sub.setTextColor(Color.rgb(190,207,230)); sub.setTextSize(13); sub.setPadding(0,dp(4),0,dp(14)); hero.addView(sub);
+        TextView title = new TextView(this); title.setText("RALLYMAX V1"); title.setTextColor(Color.WHITE); title.setTextSize(34); title.setLetterSpacing(.02f); title.setTypeface(null,Typeface.BOLD); title.setPadding(0,dp(7),0,0); hero.addView(title);
+        TextView sub = new TextView(this); sub.setText("NEON COMMAND DECK  •  AI + AUTOMATION"); sub.setTextColor(Color.rgb(190,207,230)); sub.setTextSize(13); sub.setPadding(0,dp(4),0,dp(14)); hero.addView(sub);
         status = new TextView(this); status.setText("READY  •  Scan for your game"); status.setTextColor(Color.rgb(158,240,196)); status.setTextSize(12); status.setTypeface(null,Typeface.BOLD); status.setPadding(dp(12),dp(11),dp(12),dp(11)); status.setBackground(panel(Color.rgb(18,57,58),Color.rgb(45,112,100),14)); hero.addView(status);
         root.addView(hero, new LinearLayout.LayoutParams(-1,-2));
-        addButton("🎨  CHANGE THEME  ·  "+THEME_NAMES[themeIndex].toUpperCase(), () -> showThemePicker());
+        addButton("⚡  QUICK SCAN", () -> startLiveCapture());
+        addButton("✦  OPEN AI COMMANDER", () -> askOnlineAi());
+        addButton("☷  CHANGE THEME  ·  "+THEME_NAMES[themeIndex].toUpperCase(), () -> showThemePicker());
+        heading("EXPERIMENTAL LAB");
+        Switch experimentalSwitch = new Switch(this);
+        experimentalSwitch.setText("  EXPERIMENTAL MODE");
+        experimentalSwitch.setTextColor(Color.WHITE);
+        experimentalSwitch.setTextSize(15);
+        experimentalSwitch.setTypeface(null,Typeface.BOLD);
+        experimentalSwitch.setPadding(dp(14),dp(12),dp(14),dp(12));
+        experimentalSwitch.setChecked(experimentalMode);
+        experimentalSwitch.setBackground(panel(Color.rgb(15,34,62),accent(),18));
+        LinearLayout.LayoutParams expParams = new LinearLayout.LayoutParams(-1,dp(58));
+        expParams.bottomMargin=dp(7); root.addView(experimentalSwitch,expParams);
+        TextView expInfo = new TextView(this);
+        expInfo.setText("Preview features are experimental. Actions that affect the game still ask you to confirm before tapping.");
+        expInfo.setTextColor(Color.rgb(160,190,220)); expInfo.setTextSize(12);
+        expInfo.setPadding(dp(5),dp(3),dp(5),dp(4)); root.addView(expInfo);
+        experimentalSwitch.setOnCheckedChangeListener((buttonView,isChecked)->{
+            if(isChecked) {
+                new AlertDialog.Builder(this).setTitle("Enable Experimental Mode?")
+                    .setMessage("Experimental features may behave unpredictably. Keep the game visible and review every suggested action. RallyMax will still ask before sending taps; this does not enable unattended gameplay.")
+                    .setPositiveButton("ENABLE",(d,w)->{ experimentalMode=true; prefs.edit().putBoolean("experimental_mode",true).apply(); status.setText("EXPERIMENTAL MODE ON"); })
+                    .setNegativeButton("CANCEL",(d,w)->experimentalSwitch.setChecked(false)).show();
+            } else { experimentalMode=false; prefs.edit().putBoolean("experimental_mode",false).apply(); status.setText("Experimental mode off."); }
+        });
         heading("UPDATES");
         addButton("CHECK FOR UPDATES", () -> {
             androidx.work.OneTimeWorkRequest request = new androidx.work.OneTimeWorkRequest.Builder(UpdateCheckWorker.class).build();
@@ -262,7 +289,7 @@ public class MainActivity extends Activity {
                 for(int i=0;i<tasks.length;i++) e.putBoolean("task_"+name+"_"+i,false);
                 e.apply(); openChecklist(name,tasks);
             })
-            .setNeutralButton("TICK ALL", (d,w)->{
+            .setNeutralButton("SELECT ALL", (d,w)->{
                 SharedPreferences.Editor e=prefs.edit();
                 for(int i=0;i<tasks.length;i++) e.putBoolean("task_"+name+"_"+i,true);
                 e.apply(); openChecklist(name,tasks);
