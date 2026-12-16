@@ -163,7 +163,7 @@ public class MainActivity extends Activity {
         module("Scan Screenshot","Choose a screenshot for on-device OCR",()->showOcrStatus());
         module("Online AI Commander","Ask Gemini about the selected game",()->askOnlineAi());
         module("Offline AI Commander","On-device rule-based suggestions",()->showAiStatus());
-        addButton("SET ONLINE AI API KEY",()->setOnlineAiKey());
+        addButton("CONNECT GOOGLE AI / SET KEY",()->setOnlineAiKey());
         heading("GAME TOOLS");
         module("City / Kingdom Tasks","Saved progress checklist",()->openChecklist(selectedGame.equals("Township")?"Township City":"Kingdom",selectedGame.equals("Township")?new String[]{"Check crop fields","Collect factory goods","Check trains and orders","Review barn storage","Expand town"}:KINGDOM));
         module("Production / Troops","Game progress checklist",()->openChecklist(selectedGame.equals("Township")?"Township Production":"Troops",selectedGame.equals("Township")?new String[]{"Check factory queues","Collect finished goods","Prepare train orders","Review animal feed"}:TROOPS));
@@ -320,16 +320,18 @@ public class MainActivity extends Activity {
         EditText key=new EditText(this);
         key.setSingleLine(true);
         key.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        key.setHint("Paste Gemini API key");
+        key.setHint("Paste Gemini API key here");
         key.setText(prefs.getString("gemini_api_key",""));
-        new AlertDialog.Builder(this).setTitle("Online AI setup")
-            .setMessage("Add your Gemini API key. It is stored on this device. Never share it with anyone.")
+        new AlertDialog.Builder(this).setTitle("Connect Google AI")
+            .setMessage("1. Tap OPEN GOOGLE AI STUDIO and sign in with your Google account.\n2. Create a Gemini API key.\n3. Return here, paste the key, and tap SAVE.\n\nThe Google sign-in happens on Google's website. Kingdom Bot stores the API key locally on this device; never share it.")
             .setView(key)
             .setPositiveButton("SAVE",(d,w)->{
                 String value=key.getText().toString().trim();
                 if(value.isEmpty()) { prefs.edit().remove("gemini_api_key").apply(); Toast.makeText(this,"Online AI key cleared.",Toast.LENGTH_SHORT).show(); }
-                else { prefs.edit().putString("gemini_api_key",value).apply(); Toast.makeText(this,"Online AI key saved on this device.",Toast.LENGTH_SHORT).show(); }
-            }).setNegativeButton("CANCEL",null).show();
+                else { prefs.edit().putString("gemini_api_key",value).apply(); Toast.makeText(this,"Gemini key saved on this device.",Toast.LENGTH_SHORT).show(); }
+            })
+            .setNeutralButton("OPEN GOOGLE AI STUDIO",(d,w)->openUrl("https://aistudio.google.com/app/apikey"))
+            .setNegativeButton("CANCEL",null).show();
     }
     private String buildAiPrompt() {
         String ocr=prefs.getString("last_ocr_text","");
