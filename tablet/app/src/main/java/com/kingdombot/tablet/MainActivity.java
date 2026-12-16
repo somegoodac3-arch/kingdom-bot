@@ -155,8 +155,8 @@ public class MainActivity extends Activity {
         scroll.setFillViewport(true); scroll.setClipToPadding(false); scroll.addView(root); setContentView(scroll);
         LinearLayout hero = new LinearLayout(this); hero.setOrientation(LinearLayout.VERTICAL); hero.setPadding(dp(20),dp(20),dp(20),dp(20));
         hero.setBackground(panel(Color.rgb(16,31,55),accent(),22)); hero.setElevation(dp(5));
-        TextView eyebrow = new TextView(this); eyebrow.setText("RALLYMAX  /  TABLET COMMAND CENTER"); eyebrow.setTextColor(accentLight()); eyebrow.setTextSize(10); eyebrow.setLetterSpacing(.13f); eyebrow.setTypeface(null,Typeface.BOLD); hero.addView(eyebrow);
-        TextView title = new TextView(this); title.setText("RALLYMAX"); title.setTextColor(Color.WHITE); title.setTextSize(30); title.setLetterSpacing(.02f); title.setTypeface(null,Typeface.BOLD); title.setPadding(0,dp(7),0,0); hero.addView(title);
+        TextView eyebrow = new TextView(this); eyebrow.setText("RALLYMAX V1  /  TABLET COMMAND CENTER"); eyebrow.setTextColor(accentLight()); eyebrow.setTextSize(10); eyebrow.setLetterSpacing(.13f); eyebrow.setTypeface(null,Typeface.BOLD); hero.addView(eyebrow);
+        TextView title = new TextView(this); title.setText("RALLYMAX V1"); title.setTextColor(Color.WHITE); title.setTextSize(30); title.setLetterSpacing(.02f); title.setTypeface(null,Typeface.BOLD); title.setPadding(0,dp(7),0,0); hero.addView(title);
         TextView sub = new TextView(this); sub.setText("Your game command center"); sub.setTextColor(Color.rgb(190,207,230)); sub.setTextSize(13); sub.setPadding(0,dp(4),0,dp(14)); hero.addView(sub);
         status = new TextView(this); status.setText("READY  •  Scan for your game"); status.setTextColor(Color.rgb(158,240,196)); status.setTextSize(12); status.setTypeface(null,Typeface.BOLD); status.setPadding(dp(12),dp(11),dp(12),dp(11)); status.setBackground(panel(Color.rgb(18,57,58),Color.rgb(45,112,100),14)); hero.addView(status);
         root.addView(hero, new LinearLayout.LayoutParams(-1,-2));
