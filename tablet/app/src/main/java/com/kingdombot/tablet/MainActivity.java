@@ -14,6 +14,21 @@ import android.content.pm.ResolveInfo;
 import android.graphics.Typeface;
 import android.graphics.Color;
 import android.net.Uri;
+import android.text.InputType;
+import android.os.Handler;
+import android.os.Looper;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.text.Text;
 import com.google.mlkit.vision.text.TextRecognition;
@@ -34,6 +49,8 @@ public class MainActivity extends Activity {
     private final List<ResolveInfo> lordsApps = new ArrayList<>();
     private SharedPreferences prefs;
     private int actionDelay = 1000;
+    private final ExecutorService aiExecutor=Executors.newSingleThreadExecutor();
+    private final Handler mainHandler=new Handler(Looper.getMainLooper());
     private static final int PICK_OCR_IMAGE = 4102;
     private static final int PICK_OCR_FOLDER = 4103;
     private static final int CAPTURE_SCREEN = 4104;
@@ -96,7 +113,10 @@ public class MainActivity extends Activity {
         module("OCR Scanner", "Live screen scanning; frames are processed in memory, not saved", this::showOcrStatus);
         addButton("START BUILT-IN LIVE AUTO OCR", this::startLiveCapture);
         addButton("STOP LIVE AUTO OCR", () -> { stopService(new Intent(this, ScreenScanService.class)); status.setText("Live OCR stopped."); });
-        module("AI Commander", "Offline suggestions based on OCR text", this::showAiStatus);
+        module("AI Commander", "Online Gemini AI plus offline on-device rule-based assistant", this::showAiStatus);
+        addButton("SET ONLINE AI API KEY", this::setOnlineAiKey);
+        addButton("ASK ONLINE AI", this::askOnlineAi);
+        addButton("ASK OFFLINE AI", this::showAiStatus);
         heading("UPDATES");
         addButton("CHECK FOR APK UPDATES", () -> openUrl("https://github.com/somegoodac3-arch/kingdom-bot/actions"));
         addButton("VIEW PROJECT / RELEASES", () -> openUrl("https://github.com/somegoodac3-arch/kingdom-bot/releases"));
@@ -222,21 +242,105 @@ public class MainActivity extends Activity {
         pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         startActivityForResult(pick,PICK_OCR_FOLDER);
     }
+    private void setOnlineAiKey() {
+        EditText key=new EditText(this);
+        key.setSingleLine(true);
+        key.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        key.setHint("Paste Gemini API key");
+        key.setText(prefs.getString("gemini_api_key",""));
+        new AlertDialog.Builder(this).setTitle("Online AI setup")
+            .setMessage("Add your Gemini API key. It is stored on this device. Never share it with anyone.")
+            .setView(key)
+            .setPositiveButton("SAVE",(d,w)->{
+                String value=key.getText().toString().trim();
+                if(value.isEmpty()) { prefs.edit().remove("gemini_api_key").apply(); Toast.makeText(this,"Online AI key cleared.",Toast.LENGTH_SHORT).show(); }
+                else { prefs.edit().putString("gemini_api_key",value).apply(); Toast.makeText(this,"Online AI key saved on this device.",Toast.LENGTH_SHORT).show(); }
+            }).setNegativeButton("CANCEL",null).show();
+    }
+    private String buildAiPrompt() {
+        String ocr=prefs.getString("last_ocr_text","");
+        if(ocr.trim().isEmpty()) ocr="No OCR text is available yet. Ask the user to start live OCR or scan a screenshot.";
+        return "You are Kingdom Bot AI Commander for Lords Mobile. Analyze the OCR text from the player's current game screen. Give concise, practical, safe next-step suggestions. Do not claim to see information absent from OCR. Do not claim to perform actions. Never invent timers, quantities, troop counts, or coordinates. If screen context is unclear, say what screen or screenshot is needed. Keep actions as suggestions for user approval.\n\nCURRENT OCR TEXT:\n"+ocr;
+    }
+    private void askOnlineAi() {
+        String key=prefs.getString("gemini_api_key","");
+        if(key.isEmpty()) {
+            new AlertDialog.Builder(this).setTitle("Online AI not configured")
+                .setMessage("Add a Gemini API key first. Offline AI works without internet or a key.")
+                .setPositiveButton("SET KEY",(d,w)->setOnlineAiKey()).setNegativeButton("CANCEL",null).show();
+            return;
+        }
+        status.setText("Online AI is thinking...");
+        addAiDialog("Online AI", "Connecting...");
+        aiExecutor.execute(()->{
+            HttpURLConnection connection=null;
+            try {
+                String encoded=URLEncoder.encode(key,"UTF-8");
+                URL url=new URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key="+encoded);
+                connection=(HttpURLConnection)url.openConnection();
+                connection.setRequestMethod("POST");
+                connection.setConnectTimeout(15000);
+                connection.setReadTimeout(30000);
+                connection.setDoOutput(true);
+                connection.setRequestProperty("Content-Type","application/json; charset=utf-8");
+                JSONObject part=new JSONObject().put("text",buildAiPrompt());
+                JSONArray parts=new JSONArray().put(part);
+                JSONObject content=new JSONObject().put("parts",parts);
+                JSONObject body=new JSONObject().put("contents",new JSONArray().put(content))
+                    .put("generationConfig",new JSONObject().put("temperature",0.35).put("maxOutputTokens",700));
+                try(OutputStream os=connection.getOutputStream()){ os.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
+                int code=connection.getResponseCode();
+                InputStream stream=code>=200&&code<300?connection.getInputStream():connection.getErrorStream();
+                StringBuilder raw=new StringBuilder();
+                try(BufferedReader reader=new BufferedReader(new InputStreamReader(stream,StandardCharsets.UTF_8))){
+                    String line; while((line=reader.readLine())!=null) raw.append(line);
+                }
+                JSONObject response=new JSONObject(raw.toString());
+                if(code<200||code>=300) {
+                    String message=response.optJSONObject("error")!=null?response.getJSONObject("error").optString("message","HTTP "+code):"HTTP "+code;
+                    throw new Exception(message);
+                }
+                JSONArray candidates=response.optJSONArray("candidates");
+                if(candidates==null||candidates.length()==0) throw new Exception("AI returned no answer. Try again.");
+                JSONObject answerContent=candidates.getJSONObject(0).optJSONObject("content");
+                JSONArray answerParts=answerContent==null?null:answerContent.optJSONArray("parts");
+                StringBuilder answer=new StringBuilder();
+                if(answerParts!=null) for(int i=0;i<answerParts.length();i++) answer.append(answerParts.getJSONObject(i).optString("text",""));
+                if(answer.length()==0) throw new Exception("AI returned an empty answer.");
+                String result=answer.toString().trim();
+                mainHandler.post(()->{
+                    status.setText("Online AI response ready.");
+                    new AlertDialog.Builder(this).setTitle("Online AI Commander").setMessage(result).setPositiveButton("OK",null).show();
+                });
+            } catch(Exception e) {
+                String error=e.getMessage()==null?"Connection failed":e.getMessage();
+                mainHandler.post(()->{
+                    status.setText("Online AI unavailable. Offline AI is still ready.");
+                    new AlertDialog.Builder(this).setTitle("Online AI error").setMessage(error+"\n\nYou can use ASK OFFLINE AI without internet.").setPositiveButton("USE OFFLINE AI",(d,w)->showAiStatus()).setNegativeButton("CLOSE",null).show();
+                });
+            } finally { if(connection!=null) connection.disconnect(); }
+        });
+    }
+    private void addAiDialog(String title,String message) {
+        // A short status dialog; the completed response is shown when the network request finishes.
+        new AlertDialog.Builder(this).setTitle(title).setMessage(message).setNegativeButton("CLOSE",null).show();
+    }
     private void showAiStatus() {
         String text=prefs.getString("last_ocr_text","");
         String lower=text.toLowerCase(Locale.ROOT);
-        StringBuilder advice=new StringBuilder("Offline Commander suggestions\\n\\n");
-        if(text.isEmpty()) advice.append("Scan a screenshot first, then open AI Commander again.");
+        StringBuilder advice=new StringBuilder("OFFLINE AI COMMANDER\\n\\n");
+        if(text.isEmpty()) advice.append("Scan the game screen with Live Auto OCR first, then ask again.");
         else {
-            if(lower.contains("food") || lower.contains("stone") || lower.contains("timber") || lower.contains("ore")) advice.append("- Resource screen: review production and collect available resources.\\n");
-            if(lower.contains("research") || lower.contains("academy")) advice.append("- Research screen: check the active research queue.\\n");
-            if(lower.contains("training") || lower.contains("barracks")) advice.append("- Troops screen: review training queue and hospital capacity.\\n");
-            if(lower.contains("guild")) advice.append("- Guild screen: check gifts and help requests.\\n");
-            if(lower.contains("shield")) advice.append("- Shield text found: verify expiry and set a reminder.\\n");
-            if(advice.toString().endsWith("\\n\\n")) advice.append("No known screen keywords matched. Review the OCR text manually.");
-            advice.append("\\n\\nRecognized text:\\n").append(text);
+            boolean matched=false;
+            if(lower.contains("food") || lower.contains("stone") || lower.contains("timber") || lower.contains("ore")) { advice.append("• Resource screen detected: review production and collect available resources.\\n"); matched=true; }
+            if(lower.contains("research") || lower.contains("academy")) { advice.append("• Research screen detected: check the active research queue.\\n"); matched=true; }
+            if(lower.contains("training") || lower.contains("barracks")) { advice.append("• Troops screen detected: review training queue and hospital capacity.\\n"); matched=true; }
+            if(lower.contains("guild")) { advice.append("• Guild screen detected: check gifts and help requests.\\n"); matched=true; }
+            if(lower.contains("shield")) { advice.append("• Shield text found: verify expiry and set a reminder.\\n"); matched=true; }
+            if(!matched) advice.append("No known screen keywords matched. Review the OCR text manually.\\n");
+            advice.append("\\nOCR TEXT:\\n").append(text);
         }
-        new AlertDialog.Builder(this).setTitle("AI Commander").setMessage(advice.toString()).setPositiveButton("OK",null).show();
+        new AlertDialog.Builder(this).setTitle("Offline AI Commander").setMessage(advice.toString()).setPositiveButton("OK",null).show();
     }
     private void findLordsApps() {
         lordsApps.clear();
