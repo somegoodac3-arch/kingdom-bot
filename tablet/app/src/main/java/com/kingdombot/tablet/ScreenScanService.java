@@ -70,8 +70,23 @@ public class ScreenScanService extends Service {
             image.close(); image=null;
             recognizer.process(InputImage.fromBitmap(frame,0)).addOnSuccessListener(result->{
                 StringBuilder out=new StringBuilder();
-                for(Text.TextBlock block:result.getTextBlocks()) out.append(block.getText()).append("\n");
-                getSharedPreferences("kingdom_bot",MODE_PRIVATE).edit().putString("last_ocr_text",out.toString().trim()).putLong("last_live_ocr_time",System.currentTimeMillis()).apply();
+                org.json.JSONArray boxes=new org.json.JSONArray();
+                for(Text.TextBlock block:result.getTextBlocks()) {
+                    out.append(block.getText()).append("\n");
+                    android.graphics.Rect bounds=block.getBoundingBox();
+                    if(bounds!=null) {
+                        org.json.JSONObject item=new org.json.JSONObject();
+                        item.put("text",block.getText());
+                        item.put("left",bounds.left); item.put("top",bounds.top);
+                        item.put("right",bounds.right); item.put("bottom",bounds.bottom);
+                        boxes.put(item);
+                    }
+                }
+                getSharedPreferences("kingdom_bot",MODE_PRIVATE).edit()
+                    .putString("last_ocr_text",out.toString().trim())
+                    .putString("last_ocr_boxes",boxes.toString())
+                    .putInt("last_ocr_width",width).putInt("last_ocr_height",height)
+                    .putLong("last_live_ocr_time",System.currentTimeMillis()).apply();
             }).addOnCompleteListener(task->{ frame.recycle(); busy=false; });
         }catch(Exception e){ busy=false; }
         finally{ if(image!=null) image.close(); }
