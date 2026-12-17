@@ -205,6 +205,59 @@ public class MainActivity extends Activity {
                     .setNegativeButton("CANCEL",(d,w)->experimentalSwitch.setChecked(false)).show();
             } else { experimentalMode=false; prefs.edit().putBoolean("experimental_mode",false).apply(); status.setText("Experimental mode off."); }
         });
+        heading("FULL CONTROL / RISKY MODE");
+        Switch fullControlSwitch = new Switch(this);
+        fullControlSwitch.setText("  FULL CONTROL MODE (BETA)");
+        fullControlSwitch.setTextColor(Color.WHITE);
+        fullControlSwitch.setTextSize(15);
+        fullControlSwitch.setTypeface(null,Typeface.BOLD);
+        fullControlSwitch.setPadding(dp(14),dp(12),dp(14),dp(12));
+        fullControlSwitch.setChecked(prefs.getBoolean("full_control_mode",false));
+        fullControlSwitch.setBackground(panel(Color.rgb(15,34,62),accent(),18));
+        LinearLayout.LayoutParams fullParams = new LinearLayout.LayoutParams(-1,dp(58));
+        fullParams.bottomMargin=dp(7); root.addView(fullControlSwitch,fullParams);
+        TextView fullInfo = new TextView(this);
+        fullInfo.setText("Lets RallyMax prepare and run visible game actions through Android Accessibility. Android permissions are required; actions remain reviewable and stoppable.");
+        fullInfo.setTextColor(Color.rgb(160,190,220)); fullInfo.setTextSize(12);
+        fullInfo.setPadding(dp(5),dp(3),dp(5),dp(4)); root.addView(fullInfo);
+        fullControlSwitch.setOnCheckedChangeListener((button,isChecked)->{
+            if(isChecked) new AlertDialog.Builder(this).setTitle("Enable Full Control beta?")
+                .setMessage("RallyMax can only interact with the visible game after you enable its Accessibility service. This does not bypass Android restrictions. Review each action and use STOP if anything looks wrong.")
+                .setPositiveButton("ENABLE",(d,w)->{ prefs.edit().putBoolean("full_control_mode",true).apply(); status.setText("FULL CONTROL BETA enabled"); })
+                .setNegativeButton("CANCEL",(d,w)->fullControlSwitch.setChecked(false)).show();
+            else { prefs.edit().putBoolean("full_control_mode",false).apply(); status.setText("Full Control mode off."); }
+        });
+        Switch riskySwitch = new Switch(this);
+        riskySwitch.setText("  RISKY MODE — ACCOUNT RISK");
+        riskySwitch.setTextColor(Color.rgb(255,150,150));
+        riskySwitch.setTextSize(14);
+        riskySwitch.setTypeface(null,Typeface.BOLD);
+        riskySwitch.setPadding(dp(14),dp(12),dp(14),dp(12));
+        riskySwitch.setChecked(prefs.getBoolean("risky_mode",false));
+        riskySwitch.setBackground(panel(Color.rgb(62,25,35),Color.rgb(190,65,80),18));
+        LinearLayout.LayoutParams riskyParams = new LinearLayout.LayoutParams(-1,dp(58));
+        riskyParams.topMargin=dp(8); riskyParams.bottomMargin=dp(7); root.addView(riskySwitch,riskyParams);
+        riskySwitch.setOnCheckedChangeListener((button,isChecked)->{
+            if(isChecked) new AlertDialog.Builder(this).setTitle("RISKY MODE")
+                .setMessage("Some game automation or messaging may violate game rules and could lead to restrictions or a ban. This mode only labels and organizes risky actions; it does not bypass game protections or remove action confirmations.")
+                .setPositiveButton("I UNDERSTAND",(d,w)->{ prefs.edit().putBoolean("risky_mode",true).apply(); status.setText("RISKY MODE ON — account risk"); })
+                .setNegativeButton("CANCEL",(d,w)->riskySwitch.setChecked(false)).show();
+            else { prefs.edit().putBoolean("risky_mode",false).apply(); status.setText("Risky mode off."); }
+        });
+        addButton("⚠  RISKY ACTIONS",()->openRiskyActions());
+        addButton("＋  ADD CUSTOM INSTRUCTION",()->addRiskyInstruction());
+        addButton("▶  OPEN CONTROL PANEL",()->{
+            if(!prefs.getBoolean("full_control_mode",false)) {
+                Toast.makeText(this,"Enable Full Control Mode first.",Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if(!MacroAccessibilityService.isEnabled()) {
+                new AlertDialog.Builder(this).setTitle("Accessibility required")
+                    .setMessage("Enable RallyMax/Kingdom Bot in Android Accessibility settings. Then return and open the control panel.")
+                    .setPositiveButton("OPEN SETTINGS",(d,w)->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))
+                    .setNegativeButton("CANCEL",null).show();
+            } else openMacro();
+        });
         heading("UPDATES");
         addButton("CHECK FOR UPDATES", () -> {
             androidx.work.OneTimeWorkRequest request = new androidx.work.OneTimeWorkRequest.Builder(UpdateCheckWorker.class).build();
@@ -277,8 +330,7 @@ public class MainActivity extends Activity {
 
     }
     private android.graphics.drawable.GradientDrawable panel(int fill,int stroke,int radius) {
-        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
-        d.setColor(fill); d.setCornerRadius(dp(radius)); d.setStroke(dp(1),stroke); return d;
+        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();        d.setColor(fill); d.setCornerRadius(dp(radius)); d.setStroke(dp(1),stroke); return d;
     }
     private void heading(String s) {
         TextView t = new TextView(this); t.setText(s); t.setTextColor(accentLight()); t.setTextSize(11); t.setLetterSpacing(.12f); t.setTypeface(null,Typeface.BOLD); t.setPadding(dp(2),dp(25),0,dp(11)); root.addView(t);
@@ -316,6 +368,37 @@ public class MainActivity extends Activity {
                 e.apply(); openChecklist(name,tasks);
             }).create();
         dialog.show();
+    }
+    private void openRiskyActions() {
+        String[] actions = {
+            "Automatically join rallies",
+            "Send in-game chat or guild messages",
+            "Repeat actions rapidly",
+            "Spend gems, speed-ups, or resources",
+            "Run actions that may risk account restrictions"
+        };
+        String[] keys = {"risky_rallies","risky_messages","risky_repeat","risky_spend","risky_account"};
+        boolean[] checked = new boolean[keys.length];
+        for (int i=0;i<keys.length;i++) checked[i]=prefs.getBoolean(keys[i],false);
+        new AlertDialog.Builder(this).setTitle("Risky action list")
+            .setMessage("These are warning labels only. Enabling an item does not run it. Game rules may prohibit automation.")
+            .setMultiChoiceItems(actions,checked,(dialog,which,isChecked)->prefs.edit().putBoolean(keys[which],isChecked).apply())
+            .setPositiveButton("SAVE",null).setNegativeButton("CLOSE",null).show();
+    }
+    private void addRiskyInstruction() {
+        EditText instruction = new EditText(this);
+        instruction.setMinLines(3);
+        instruction.setGravity(48);
+        instruction.setHint("Describe a custom action or instruction...");
+        instruction.setText(prefs.getString("risky_custom_instruction",""));
+        new AlertDialog.Builder(this).setTitle("Add custom instruction")
+            .setMessage("Saved as a note for RallyMax. It will not execute automatically.")
+            .setView(instruction)
+            .setPositiveButton("SAVE",(d,w)->{
+                String value=instruction.getText().toString().trim();
+                prefs.edit().putString("risky_custom_instruction",value).apply();
+                Toast.makeText(this,value.isEmpty()?"Custom instruction cleared.":"Custom instruction saved.",Toast.LENGTH_SHORT).show();
+            }).setNegativeButton("CANCEL",null).show();
     }
     private void openShield() {
         EditText minutes = new EditText(this); minutes.setInputType(2); minutes.setHint("Minutes until shield expires");
