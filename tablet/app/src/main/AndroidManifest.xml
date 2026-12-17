@@ -1,17 +1,35 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n    <uses-permission android:name="android.permission.INTERNET"/>
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
     <queries>
-        <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.LAUNCHER"/>
+        </intent>
     </queries>
-    <application android:theme="@android:style/Theme.Material.Light.NoActionBar" android:label="RallyMax V1" android:icon="@drawable/ic_rallymax_bot" android:roundIcon="@drawable/ic_rallymax_bot" android:allowBackup="false">
-        <receiver android:name=".ShieldAlarmReceiver" android:exported="false"/>\n        <service android:name=".ScreenScanService" android:exported="false" android:foregroundServiceType="mediaProjection"/>
+    <application
+        android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:label="RallyMax V1"
+        android:icon="@drawable/ic_rallymax_bot"
+        android:roundIcon="@drawable/ic_rallymax_bot"
+        android:allowBackup="false">
+        <receiver android:name=".ShieldAlarmReceiver" android:exported="false"/>
+        <service android:name=".ScreenScanService" android:exported="false" android:foregroundServiceType="mediaProjection"/>
         <service android:name=".MacroAccessibilityService" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:exported="true">
-            <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService"/>
+            </intent-filter>
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/macro_accessibility_config"/>
         </service>
         <activity android:name=".MainActivity" android:exported="true">
-            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
         </activity>
     </application>
 </manifest>
