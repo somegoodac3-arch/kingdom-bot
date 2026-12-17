@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "833693793249",
+    "project_id": "gen-lang-client-0295439092",
+    "storage_bucket": "gen-lang-client-0295439092.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:833693793249:android:59966ee4c012f0bda9f0a0",
+        "android_client_info": {
+          "package_name": "com.kingdombot.tablet"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "833693793249-o9ajf15r6r90aulkapqh9ais47admneq.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.kingdombot.tablet",
+            "certificate_hash": "7a673929fac861f4fa94adc0aca550db614833b3"
+          }
+        },
+        {
+          "client_id": "833693793249-jci41gro27akt0agev3p9ur0r5aqilkl.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCOHkdLe7UDP6ZZOMWi9lOT0QiW_55HsMI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "833693793249-5h9s4o5gt5sb3461ia9k482gt6ievmms.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
