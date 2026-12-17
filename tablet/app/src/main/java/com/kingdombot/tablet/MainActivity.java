@@ -252,6 +252,7 @@ public class MainActivity extends Activity {
         module("Online AI Commander","Ask Gemini about the selected game",()->askOnlineAi());
         module("Offline AI Commander","On-device rule-based suggestions",()->showAiStatus());
         addButton("TEST GEMINI CONNECTION",()->testOnlineAiConnection());
+        addButton("FIREBASE AI DEBUG TOKEN HELPER",()->showDebugTokenHelper());
         addButton("AI CONNECTION / SETUP HELP",()->setOnlineAiKey());
         heading("GOOGLE ACCOUNT");
         addButton("CONNECT GOOGLE ACCOUNT",()->startGoogleSignIn());
@@ -724,6 +725,37 @@ public class MainActivity extends Activity {
             }
         });
     }
+
+    private void showDebugTokenHelper() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(18),dp(8),dp(18),dp(4));
+        TextView instructions = new TextView(this);
+        instructions.setText("1. Tap TEST GEMINI CONNECTION to initialize Firebase App Check.\\n\\n2. In AndroidIDE Logcat, search for DebugAppCheckProvider.\\n\\n3. Copy the value after 'Debug secret token' and paste it below.\\n\\nAndroid prevents RallyMax from reading its own private Logcat, so this one copy step is required.");
+        instructions.setTextColor(Color.WHITE);
+        instructions.setTextSize(14);
+        box.addView(instructions);
+        EditText tokenInput = new EditText(this);
+        tokenInput.setHint("Paste Firebase App Check debug token");
+        tokenInput.setSingleLine(true);
+        tokenInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
+        tokenInput.setTextColor(Color.WHITE);
+        tokenInput.setHintTextColor(Color.LTGRAY);
+        box.addView(tokenInput,new LinearLayout.LayoutParams(-1,dp(54)));
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Firebase AI debug token").setView(box)
+            .setPositiveButton("COPY TOKEN",null)
+            .setNeutralButton("OPEN FIREBASE",(d,w)->openUrl("https://console.firebase.google.com/project/gen-lang-client-0295439092/appcheck"))
+            .setNegativeButton("CLOSE",null).create();
+        dialog.setOnShowListener(v -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+            String token=tokenInput.getText().toString().trim();
+            if(token.isEmpty()) { tokenInput.setError("Paste the token copied from Logcat first."); return; }
+            android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Firebase App Check debug token",token));
+            Toast.makeText(this,"Debug token copied. Register it in Firebase App Check.",Toast.LENGTH_LONG).show();
+        }));
+        dialog.show();
+    }
+
     private void openUrl(String url) {
         try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); }
         catch(Exception e) { Toast.makeText(this,"Could not open link.",Toast.LENGTH_SHORT).show(); }
