@@ -1,4 +1,4 @@
-name: Build RallyMax Tablet APK
+name: Build RallyMax APK, Windows EXE and Backup
 on:
   push:
     branches: [main]
@@ -37,6 +37,77 @@ jobs:
         run: gradle --no-daemon :app:signingReport
       - uses: actions/upload-artifact@v4
         with:
-          name: rallymax-tablet-debug
+          name: rallymax-apk
           path: tablet/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install packager
+        run: python -m pip install --upgrade pyinstaller
+      - name: Build Windows executable
+        run: pyinstaller --noconfirm --clean --onefile --windowed --name RallyMax-Desktop desktop/rallymax_desktop.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rallymax-windows-exe
+          path: dist/RallyMax-Desktop.exe
+          if-no-files-found: error
+
+  package-release:
+    runs-on: ubuntu-24.04
+    needs: [build-tablet, build-windows]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: rallymax-apk
+          path: package
+      - uses: actions/download-artifact@v4
+        with:
+          name: rallymax-windows-exe
+          path: package
+      - name: Create source backup without signing key
+        run: |
+          python - <<'PY'
+          import os, zipfile
+          with zipfile.ZipFile("RallyMax-source-backup.zip", "w", zipfile.ZIP_DEFLATED) as z:
+              for root, dirs, files in os.walk("."):
+                  dirs[:] = [d for d in dirs if d not in {".git", ".gradle", "build", "__pycache__"}]
+                  for name in files:
+                      p = os.path.join(root, name)
+                      rel = os.path.relpath(p, ".")
+                      if rel.startswith(".github/keys/") or rel.startswith(".github/workflows/"):
+                          continue
+                      if rel.startswith("package/") or rel.startswith("dist/"):
+                          continue
+                      z.write(p, rel)
+          PY
+      - name: Create update package
+        run: |
+          mkdir -p RallyMax-Update
+          cp package/app-debug.apk RallyMax-Update/RallyMax.apk
+          cp package/RallyMax-Desktop.exe RallyMax-Update/
+          cp RallyMax-source-backup.zip RallyMax-Update/
+          cat > RallyMax-Update/UPDATE-INSTRUCTIONS.txt <<'EOF'
+          RALLYMAX UPDATE PACKAGE
+          1. Android: install RallyMax.apk on the tablet. If Android asks, allow installation from this source.
+          2. Windows: run RallyMax-Desktop.exe.
+          3. Source backup: RallyMax-source-backup.zip contains the project source but excludes the private debug signing key.
+          4. Back up your local RallyMax profile before replacing files.
+          The Windows companion edits/backs up profiles and exports plans; it does not remotely control the Android game.
+          EOF
+          cd RallyMax-Update && zip -r ../RallyMax-Update.zip .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rallymax-complete-release
+          path: |
+            package/app-debug.apk
+            package/RallyMax-Desktop.exe
+            RallyMax-source-backup.zip
+            RallyMax-Update.zip
           if-no-files-found: error
