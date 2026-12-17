@@ -252,7 +252,7 @@ public class MainActivity extends Activity {
         module("Online AI Commander","Ask Gemini about the selected game",()->askOnlineAi());
         module("Offline AI Commander","On-device rule-based suggestions",()->showAiStatus());
         addButton("TEST GEMINI CONNECTION",()->testOnlineAiConnection());
-        addButton("FIREBASE AI DEBUG TOKEN HELPER",()->showDebugTokenHelper());
+        addButton("FIND DEBUG TOKEN",()->showDebugTokenHelper());
         addButton("AI CONNECTION / SETUP HELP",()->setOnlineAiKey());
         heading("GOOGLE ACCOUNT");
         addButton("CONNECT GOOGLE ACCOUNT",()->startGoogleSignIn());
