@@ -14,11 +14,11 @@
       },
       "oauth_client": [
         {
-          "client_id": "833693793249-mv8nlaobfggttnoqlf7lh3n18l5n0rn0.apps.googleusercontent.com",
+          "client_id": "833693793249-o9ajf15r6r90aulkapqh9ais47admneq.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "com.kingdombot.tablet",
-            "certificate_hash": "fc63783c904cad2380304b18b9b40ba062d613f1"
+            "certificate_hash": "7a673929fac861f4fa94adc0aca550db614833b3"
           }
         },
         {
