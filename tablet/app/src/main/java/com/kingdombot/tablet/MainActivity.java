@@ -106,6 +106,8 @@ public class MainActivity extends Activity {
     private final Handler mainHandler=new Handler(Looper.getMainLooper());
     private final Handler autoPilotHandler=new Handler(Looper.getMainLooper());
     private boolean autoPilotRunning=false;
+    private Switch masterAutoSwitch;
+    private boolean updatingMasterSwitch=false;
     private int autoPilotActions=0;
     private String lastAutoPilotOcr="";
     private long autoPilotStartedAt=0L;
@@ -323,6 +325,26 @@ public class MainActivity extends Activity {
         module("Shield Reminder","Local reminder timer",()->openShield());
         module("Tap Macros","User-approved coordinate taps; keep game visible",()->openMacro());
         module("AI Target Tap","Describe a visible button; AI finds its OCR area",()->askAiTargetTap());
+        heading("MASTER AUTOMATION");
+        masterAutoSwitch = new Switch(this);
+        masterAutoSwitch.setText("  MASTER SWITCH — DO SAFE TASKS");
+        masterAutoSwitch.setTextColor(Color.WHITE);
+        masterAutoSwitch.setTextSize(15);
+        masterAutoSwitch.setTypeface(null,Typeface.BOLD);
+        masterAutoSwitch.setPadding(dp(14),dp(12),dp(14),dp(12));
+        masterAutoSwitch.setChecked(autoPilotRunning);
+        masterAutoSwitch.setBackground(panel(Color.rgb(15,48,54),Color.rgb(45,190,155),18));
+        LinearLayout.LayoutParams masterParams = new LinearLayout.LayoutParams(-1,dp(60));
+        masterParams.bottomMargin=dp(8); root.addView(masterAutoSwitch,masterParams);
+        TextView masterInfo = new TextView(this);
+        masterInfo.setText("One switch starts or stops the safe Auto Pilot loop. It handles only verified Collect, Claim, Guild Help and eligible queue actions. Rallies, purchases, gems, speed-ups, attacks and messages still need separate approval or remain blocked.");
+        masterInfo.setTextColor(Color.rgb(160,190,220)); masterInfo.setTextSize(12);
+        masterInfo.setPadding(dp(5),dp(3),dp(5),dp(10)); root.addView(masterInfo);
+        masterAutoSwitch.setOnCheckedChangeListener((button,isChecked)->{
+            if(updatingMasterSwitch) return;
+            if(isChecked) confirmStartAutoPilot();
+            else stopAutoPilot("MASTER SWITCH OFF — automation stopped.");
+        });
         heading("ON-DEVICE AUTO PILOT");
         addButton("▶  START SAFE AUTO PILOT",()->confirmStartAutoPilot());
         addButton("■  MASTER STOP — STOP ALL TAPS",()->stopAutoPilot("Master STOP pressed."));
@@ -483,15 +505,24 @@ public class MainActivity extends Activity {
                 .setNegativeButton("CANCEL",null).show();
             return;
         }
-        new AlertDialog.Builder(this).setTitle("Start safe Auto Pilot?")
-            .setMessage("RallyMax will run on this device while Live OCR is fresh and Lords Mobile stays in the foreground. It may tap clearly recognized Collect, Claim and Guild Help labels. It may tap Train, Upgrade or Research only if OCR explicitly shows the matching screen, an available queue, a displayed cost and “enough resources”; if any evidence is missing or unclear, it skips. Rally invitations always require your approval. It will not attack, buy, spend gems, use speed-ups or send messages. MASTER STOP ends all taps.")
-            .setPositiveButton("START",(d,w)->startAutoPilot())
-            .setNegativeButton("CANCEL",null).show();
+        new AlertDialog.Builder(this).setTitle("Start MASTER AUTOMATION?")
+            .setMessage("This master switch starts the safe Auto Pilot loop. It only taps clearly recognized Collect, Claim and Guild Help labels, plus Train, Upgrade or Research when the strict OCR checks pass. It skips unclear screens. Rally invitations still need your approval. It will not attack, buy, spend gems, use speed-ups or send messages. Turn the switch OFF or press MASTER STOP to halt all taps.")
+            .setPositiveButton("START ALL SAFE TASKS",(d,w)->startAutoPilot())
+            .setNegativeButton("CANCEL",(d,w)->setMasterSwitch(false))
+            .setOnCancelListener(d->setMasterSwitch(false)).show();
+    }
+
+    private void setMasterSwitch(boolean checked) {
+        if(masterAutoSwitch==null) return;
+        updatingMasterSwitch=true;
+        masterAutoSwitch.setChecked(checked);
+        updatingMasterSwitch=false;
     }
 
     private void startAutoPilot() {
         autoPilotHandler.removeCallbacksAndMessages(null);
         autoPilotRunning=true;
+        setMasterSwitch(true);
         autoPilotActions=0;
         lastAutoPilotOcr="";
         autoPilotStartedAt=System.currentTimeMillis();
@@ -586,6 +617,7 @@ public class MainActivity extends Activity {
 
     private void stopAutoPilot(String reason) {
         autoPilotRunning=false;
+        setMasterSwitch(false);
         autoPilotHandler.removeCallbacksAndMessages(null);
         MacroAccessibilityService.stop();
         if(status!=null) status.setText(reason);
