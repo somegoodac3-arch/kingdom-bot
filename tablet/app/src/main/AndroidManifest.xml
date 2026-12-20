@@ -25,6 +25,12 @@
             </intent-filter>
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/macro_accessibility_config"/>
         </service>
+        <activity android:name=".EvControlActivity" android:exported="true" android:label="E.V. Control">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
