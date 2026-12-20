@@ -84,7 +84,7 @@ public class ScreenScanService extends Service {
                         } catch (org.json.JSONException ignored) { }
                     }
                 }
-                getSharedPreferences("kingdom_bot",MODE_PRIVATE).edit()
+                getSharedPreferences("rallymax",MODE_PRIVATE).edit()
                     .putString("last_ocr_text",out.toString().trim())
                     .putString("last_ocr_boxes",boxes.toString())
                     .putInt("last_ocr_width",width).putInt("last_ocr_height",height)
