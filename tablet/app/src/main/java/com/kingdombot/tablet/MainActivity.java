@@ -327,7 +327,7 @@ public class MainActivity extends Activity {
         addButton("▶  START SAFE AUTO PILOT",()->confirmStartAutoPilot());
         addButton("■  MASTER STOP — STOP ALL TAPS",()->stopAutoPilot("Master STOP pressed."));
         TextView autoPilotInfo = new TextView(this);
-        autoPilotInfo.setText("Runs on this device with fresh Live OCR. Auto Pilot may tap only clear Collect, Claim and Guild Help labels. AI Commander can inspect troop, building and research screens and prepare a plan; those queue actions are not yet executed automatically. Rally invitations always require your approval. No gems, speed-ups, attacks or messages. MASTER STOP ends all taps.");
+        autoPilotInfo.setText("Runs on this device with fresh Live OCR. Auto Pilot may tap clear Collect, Claim and Guild Help labels. It may also tap Train, Upgrade or Research only when OCR explicitly shows the matching screen, an available queue, a displayed cost and “enough resources”; otherwise it skips. Rally invitations always require your approval. No gems, speed-ups, attacks or messages. MASTER STOP ends all taps.");
         autoPilotInfo.setTextColor(Color.rgb(160,190,220)); autoPilotInfo.setTextSize(12);
         autoPilotInfo.setPadding(dp(5),dp(3),dp(5),dp(12)); root.addView(autoPilotInfo);
         addButton("RUN SAVED MACRO",()->confirmRunMacro());
@@ -484,7 +484,7 @@ public class MainActivity extends Activity {
             return;
         }
         new AlertDialog.Builder(this).setTitle("Start safe Auto Pilot?")
-            .setMessage("RallyMax will run on this device with no fixed action-count limit while Live OCR is fresh and Lords Mobile stays in the foreground. It may tap only clearly recognized Collect, Claim and Guild Help labels. AI Commander can inspect troop, building and research screens and prepare plans, but those queue actions are not yet automated. Rally invitations always require your explicit approval. It will not attack, buy, spend gems, use speed-ups or send messages. MASTER STOP ends all taps.")
+            .setMessage("RallyMax will run on this device while Live OCR is fresh and Lords Mobile stays in the foreground. It may tap clearly recognized Collect, Claim and Guild Help labels. It may tap Train, Upgrade or Research only if OCR explicitly shows the matching screen, an available queue, a displayed cost and “enough resources”; if any evidence is missing or unclear, it skips. Rally invitations always require your approval. It will not attack, buy, spend gems, use speed-ups or send messages. MASTER STOP ends all taps.")
             .setPositiveButton("START",(d,w)->startAutoPilot())
             .setNegativeButton("CANCEL",null).show();
     }
@@ -499,14 +499,44 @@ public class MainActivity extends Activity {
         autoPilotHandler.postDelayed(this::runAutoPilotStep,1200L);
     }
 
+    private String normalizeAutoPilotText(String value) {
+        return value == null ? "" : value.toLowerCase(Locale.ROOT)
+            .replaceAll("[^a-z0-9 ]"," ").trim().replaceAll("\\s+"," ");
+    }
+
     private boolean isSafeAutoPilotLabel(String value) {
-        String label=value.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9 ]"," ").trim().replaceAll("\\s+"," ");
+        String label=normalizeAutoPilotText(value);
         if (label.isEmpty() || label.length()>48) return false;
-        String[] blocked={"buy","gem","speed","attack","rally","join","send","upgrade","train","use","confirm","purchase","teleport","shield","heal","research","march","battle"};
-        for(String word:blocked) if(label.contains(word)) return false;
         return label.equals("collect") || label.startsWith("collect ")
             || label.equals("claim") || label.startsWith("claim ")
             || label.equals("help") || label.startsWith("help ");
+    }
+
+    // Queue actions are fail-closed: require explicit evidence in the same fresh OCR.
+    private boolean isVerifiedQueueAction(String value, String screenText) {
+        String label=normalizeAutoPilotText(value);
+        String ocr=normalizeAutoPilotText(screenText);
+        if (label.isEmpty() || ocr.isEmpty()) return false;
+        if (ocr.contains("not enough") || ocr.contains("insufficient")
+                || ocr.contains("use gems") || ocr.contains("speed up")
+                || ocr.contains("instant finish")) return false;
+        boolean queueAvailable = ocr.contains("queue available")
+                || ocr.contains("available queue") || ocr.contains("free queue")
+                || ocr.contains("queue free") || ocr.contains("1 queue available");
+        boolean costShown = ocr.contains("cost") || ocr.contains("required resources");
+        boolean affordable = ocr.contains("enough resources")
+                || ocr.contains("sufficient resources") || ocr.contains("resources sufficient");
+        if (!queueAvailable || !costShown || !affordable) return false;
+        boolean troopScreen = ocr.contains("barracks") || ocr.contains("training troops");
+        boolean buildingScreen = ocr.contains("building") || ocr.contains("construction")
+                || ocr.contains("builder");
+        boolean researchScreen = ocr.contains("academy") || ocr.contains("research");
+        return ((label.equals("train") || label.startsWith("train ")
+                    || label.equals("start training")) && troopScreen)
+            || ((label.equals("upgrade") || label.startsWith("upgrade "))
+                    && buildingScreen && !researchScreen)
+            || ((label.equals("research") || label.startsWith("research ")
+                    || label.equals("start research")) && researchScreen);
     }
 
     private void runAutoPilotStep() {
@@ -532,7 +562,9 @@ public class MainActivity extends Activity {
                 JSONObject box=boxes.optJSONObject(i);
                 if(box==null) continue;
                 String label=box.optString("text","");
-                if(!isSafeAutoPilotLabel(label)) continue;
+                boolean safeAction=isSafeAutoPilotLabel(label);
+                boolean verifiedQueueAction=isVerifiedQueueAction(label,ocr);
+                if(!safeAction && !verifiedQueueAction) continue;
                 float x=(box.optInt("left")+box.optInt("right"))/2f;
                 float y=(box.optInt("top")+box.optInt("bottom"))/2f;
                 lastAutoPilotOcr=ocr;
@@ -541,7 +573,7 @@ public class MainActivity extends Activity {
                     return;
                 }
                 autoPilotActions++;
-                status.setText("AUTO PILOT: "+autoPilotActions+" actions — "+label);
+                status.setText("AUTO PILOT: "+autoPilotActions+" actions — "+label+(verifiedQueueAction?" (queue check passed)":""));
                 autoPilotHandler.postDelayed(this::runAutoPilotStep,1800L);
                 return;
             }
