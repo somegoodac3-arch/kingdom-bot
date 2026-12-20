@@ -315,9 +315,6 @@ public class MainActivity extends Activity {
         addButton("TEST GEMINI CONNECTION",()->testOnlineAiConnection());
         addButton("FIND DEBUG TOKEN",()->showDebugTokenHelper());
         addButton("AI CONNECTION / SETUP HELP",()->setOnlineAiKey());
-        heading("GOOGLE ACCOUNT");
-        addButton("CONNECT GOOGLE ACCOUNT",()->startGoogleSignIn());
-        addButton("ACCOUNT STATUS / SIGN OUT",()->showGoogleAccountStatus());
         heading("GAME TOOLS");
         module("City / Kingdom Tasks","Saved progress checklist",()->openChecklist(selectedGame.equals("Township")?"Township City":"Kingdom",selectedGame.equals("Township")?new String[]{"Check crop fields","Collect factory goods","Check trains and orders","Review barn storage","Expand town"}:KINGDOM));
         module("Production / Troops","Game progress checklist",()->openChecklist(selectedGame.equals("Township")?"Township Production":"Troops",selectedGame.equals("Township")?new String[]{"Check factory queues","Collect finished goods","Prepare train orders","Review animal feed"}:TROOPS));
