@@ -188,6 +188,7 @@ public class MainActivity extends Activity {
         root.addView(hero, new LinearLayout.LayoutParams(-1,-2));
         addButton("⚡  QUICK SCAN", () -> startLiveCapture());
         addButton("✦  OPEN AI COMMANDER", () -> askOnlineAi());
+        addButton("◈  OPEN E.V. CONTROL", () -> startActivity(new Intent(this, EvControlActivity.class)));
         addButton("☷  CHANGE THEME  ·  "+THEME_NAMES[themeIndex].toUpperCase(), () -> showThemePicker());
         heading("EXPERIMENTAL LAB");
         Switch experimentalSwitch = new Switch(this);
