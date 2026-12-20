@@ -109,7 +109,6 @@ public class MainActivity extends Activity {
     private int autoPilotActions=0;
     private String lastAutoPilotOcr="";
     private long autoPilotStartedAt=0L;
-    private static final int MAX_AUTO_PILOT_ACTIONS=5;
     private static final int PICK_OCR_IMAGE = 4102;
     private static final int PICK_OCR_FOLDER = 4103;
     private static final int CAPTURE_SCREEN = 4104;
@@ -485,7 +484,7 @@ public class MainActivity extends Activity {
             return;
         }
         new AlertDialog.Builder(this).setTitle("Start safe Auto Pilot?")
-            .setMessage("RallyMax will run on this OPPO itself. It may tap only clearly recognized Collect, Claim, or Help labels, up to 5 times. It stops if the screen is unclear, OCR becomes stale, or you leave the game. It will never auto-send messages, join rallies, attack, buy, spend gems, train, or upgrade.")
+            .setMessage("RallyMax will run on this OPPO itself with NO FIXED ACTION COUNT LIMIT. It may repeatedly tap only clearly recognized Collect, Claim, or Help labels while Live OCR stays fresh and Lords Mobile remains in the foreground. It stops when you press STOP, OCR becomes stale or unclear, Accessibility is unavailable, or you leave the game. It will never auto-send messages, join rallies, attack, buy, spend gems, train, or upgrade.")
             .setPositiveButton("START",(d,w)->startAutoPilot())
             .setNegativeButton("CANCEL",null).show();
     }
@@ -516,10 +515,6 @@ public class MainActivity extends Activity {
             stopAutoPilot("Auto Pilot stopped: Accessibility unavailable or Lords Mobile left foreground.");
             return;
         }
-        if(System.currentTimeMillis()-autoPilotStartedAt>120000L) {
-            stopAutoPilot("Auto Pilot session limit reached (2 minutes).");
-            return;
-        }
         long scanTime=prefs.getLong("last_live_ocr_time",0L);
         if(scanTime==0L || System.currentTimeMillis()-scanTime>5000L) {
             stopAutoPilot("Auto Pilot stopped because live OCR became stale.");
@@ -546,12 +541,8 @@ public class MainActivity extends Activity {
                     return;
                 }
                 autoPilotActions++;
-                status.setText("AUTO PILOT: "+autoPilotActions+"/"+MAX_AUTO_PILOT_ACTIONS+" — "+label);
-                if(autoPilotActions>=MAX_AUTO_PILOT_ACTIONS) {
-                    autoPilotHandler.postDelayed(()->stopAutoPilot("Safe Auto Pilot completed its 5-action limit."),900L);
-                } else {
-                    autoPilotHandler.postDelayed(this::runAutoPilotStep,1800L);
-                }
+                status.setText("AUTO PILOT: "+autoPilotActions+" actions — "+label);
+                autoPilotHandler.postDelayed(this::runAutoPilotStep,1800L);
                 return;
             }
             lastAutoPilotOcr=ocr;
