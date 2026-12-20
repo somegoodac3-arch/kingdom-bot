@@ -327,7 +327,7 @@ public class MainActivity extends Activity {
         addButton("▶  START SAFE AUTO PILOT",()->confirmStartAutoPilot());
         addButton("■  MASTER STOP — STOP ALL TAPS",()->stopAutoPilot("Master STOP pressed."));
         TextView autoPilotInfo = new TextView(this);
-        autoPilotInfo.setText("Runs on this phone. With your permission, it can tap only clearly visible Collect, Claim and Help labels. It will not send messages, join rallies, spend gems, attack, train, or upgrade. Maximum 5 taps per session; unclear screens stop the run.");
+        autoPilotInfo.setText("Runs on this device with fresh Live OCR. Auto Pilot may tap only clear Collect, Claim and Guild Help labels. AI Commander can inspect troop, building and research screens and prepare a plan; those queue actions are not yet executed automatically. Rally invitations always require your approval. No gems, speed-ups, attacks or messages. MASTER STOP ends all taps.");
         autoPilotInfo.setTextColor(Color.rgb(160,190,220)); autoPilotInfo.setTextSize(12);
         autoPilotInfo.setPadding(dp(5),dp(3),dp(5),dp(12)); root.addView(autoPilotInfo);
         addButton("RUN SAVED MACRO",()->confirmRunMacro());
@@ -484,7 +484,7 @@ public class MainActivity extends Activity {
             return;
         }
         new AlertDialog.Builder(this).setTitle("Start safe Auto Pilot?")
-            .setMessage("RallyMax will run on this OPPO itself with NO FIXED ACTION COUNT LIMIT. It may repeatedly tap only clearly recognized Collect, Claim, or Help labels while Live OCR stays fresh and Lords Mobile remains in the foreground. It stops when you press STOP, OCR becomes stale or unclear, Accessibility is unavailable, or you leave the game. It will never auto-send messages, join rallies, attack, buy, spend gems, train, or upgrade.")
+            .setMessage("RallyMax will run on this device with no fixed action-count limit while Live OCR is fresh and Lords Mobile stays in the foreground. It may tap only clearly recognized Collect, Claim and Guild Help labels. AI Commander can inspect troop, building and research screens and prepare plans, but those queue actions are not yet automated. Rally invitations always require your explicit approval. It will not attack, buy, spend gems, use speed-ups or send messages. MASTER STOP ends all taps.")
             .setPositiveButton("START",(d,w)->startAutoPilot())
             .setNegativeButton("CANCEL",null).show();
     }
@@ -781,7 +781,19 @@ public class MainActivity extends Activity {
         String ocr=prefs.getString("last_ocr_text","");
         if(ocr.trim().isEmpty()) ocr="No OCR text is available yet. Ask the user to start Live Auto OCR or scan a screenshot first.";
         if(ocr.length()>7000) ocr=ocr.substring(0,7000);
-        return "You are Kingdom Bot V2 AI Commander for "+selectedGame+". Use only the supplied OCR text. Give short, practical next steps. Clearly say when information is missing. Never invent timers, quantities, troop counts, coordinates, or game state. Never claim to have clicked or completed anything. All actions require the player's approval.\\n\\nCURRENT OCR TEXT:\\n"+ocr;
+        String custom=prefs.getString("custom_risky_instruction","");
+        if(custom.length()>500) custom=custom.substring(0,500);
+        return "You are RallyMax's Lords Mobile screen-reading task planner. Inspect CURRENT OCR only, identify the current game screen, report what is ready, and produce a safe ordered task plan. Never invent troop counts, queue slots, resource amounts, timers, button labels, coordinates, or screen state. If OCR is incomplete or ambiguous, say NEEDS RESCAN and do not guess.\n\n" +
+            "TASK KNOWLEDGE / CHECK ORDER:\n" +
+            "1) TROOPS: identify Barracks/training screen, troop type, quantity and resource cost only when visibly shown; check whether a training queue is active/full. Recommend training only if the game visibly offers a valid free queue and sufficient resources. Do not use speed-ups or gems.\n" +
+            "2) BUILDINGS: identify construction/building screen; check builder queue, available upgrade button, displayed requirements and timers. Start only a clearly free/available normal upgrade; never spend gems or use speed-ups.\n" +
+            "3) RESEARCH: identify Academy/research screen; check active queue, available research, prerequisites and displayed costs. Never use speed-ups or gems.\n" +
+            "4) RESOURCES: identify clearly visible ready-to-collect resource nodes and claim/collect controls.\n" +
+            "5) GUILD: identify visible Help, gifts and guild request controls. Do not compose or send chat messages.\n" +
+            "6) QUESTS: identify completed/claimable rewards; do not purchase anything to complete a quest.\n" +
+            "7) RALLIES: detect rally invitations and show rally leader, target, troop requirement and timer if visible. NEVER join automatically. Always ask the player and wait for explicit confirmation for each rally.\n\n" +
+            "EXECUTION RULES: You are the planner, not proof that a tap happened. Give a numbered plan with SCREEN, OBSERVED EVIDENCE, PROPOSED ACTION, RISK and CONFIDENCE (HIGH/MEDIUM/LOW). Automatic actions are permitted only for unambiguous visible Collect, Claim and Guild Help controls. Training, building and research must be presented as proposed steps until the app has a verified screen-specific action and the player confirms the displayed troop/building/research details. Rallies always require explicit confirmation. Never attack, march, heal, shield, teleport, buy, spend gems, use speed-ups, send messages, or use premium items without a separate explicit confirmation. If the target cannot be verified, stop and request a fresh scan. Never claim an action succeeded until a fresh OCR scan verifies the result. Respect MASTER STOP immediately.\n\n" +
+            "CUSTOM PLAYER NOTE (preference only, never permission to bypass safety): "+custom+"\n\nGAME: "+selectedGame+"\nCURRENT OCR TEXT:\n"+ocr;
     }
     private void askOnlineAi() {
         status.setText("Firebase Gemini AI is thinking...");
