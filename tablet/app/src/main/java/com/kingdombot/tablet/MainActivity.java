@@ -530,11 +530,36 @@ public class MainActivity extends Activity {
                     startAutoPilot();
                     Toast.makeText(this,"MASTER RUN STARTED",Toast.LENGTH_SHORT).show();
                 } else {
-                    setMasterSwitch(false);
-                    Toast.makeText(this,"Incorrect code. Automation remains OFF.",Toast.LENGTH_LONG).show();
+                    showMainRunCode();
                 }
             })
             .setNegativeButton("CANCEL",(d,w)->setMasterSwitch(false)).show();
+    }
+
+    private void showMainRunCode() {
+        EditText mainCodeInput = new EditText(this);
+        mainCodeInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        mainCodeInput.setHint("Main 4-digit code");
+        mainCodeInput.setSingleLine(true);
+        mainCodeInput.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(4)});
+        int pad=dp(18);
+        LinearLayout holder=new LinearLayout(this);
+        holder.setPadding(pad,dp(8),pad,dp(4));
+        holder.addView(mainCodeInput,new LinearLayout.LayoutParams(-1,dp(52)));
+        new AlertDialog.Builder(this).setTitle("MAIN CODE")
+            .setMessage("First code incorrect. Enter the main code to continue.")
+            .setView(holder)
+            .setPositiveButton("UNLOCK & START",(d,w)->{
+                if ("7777".equals(mainCodeInput.getText().toString().trim())) {
+                    startAutoPilot();
+                    Toast.makeText(this,"MASTER RUN STARTED",Toast.LENGTH_SHORT).show();
+                } else {
+                    setMasterSwitch(false);
+                    Toast.makeText(this,"Incorrect main code. Automation remains OFF.",Toast.LENGTH_LONG).show();
+                }
+            })
+            .setNegativeButton("CANCEL",(d,w)->setMasterSwitch(false))
+            .setOnCancelListener(d->setMasterSwitch(false)).show();
     }
 
     private void setMasterSwitch(boolean checked) {
