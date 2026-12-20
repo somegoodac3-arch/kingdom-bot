@@ -104,6 +104,12 @@ public class MainActivity extends Activity {
     }
     private final ExecutorService aiExecutor=Executors.newSingleThreadExecutor();
     private final Handler mainHandler=new Handler(Looper.getMainLooper());
+    private final Handler autoPilotHandler=new Handler(Looper.getMainLooper());
+    private boolean autoPilotRunning=false;
+    private int autoPilotActions=0;
+    private String lastAutoPilotOcr="";
+    private long autoPilotStartedAt=0L;
+    private static final int MAX_AUTO_PILOT_ACTIONS=5;
     private static final int PICK_OCR_IMAGE = 4102;
     private static final int PICK_OCR_FOLDER = 4103;
     private static final int CAPTURE_SCREEN = 4104;
@@ -318,6 +324,13 @@ public class MainActivity extends Activity {
         module("Shield Reminder","Local reminder timer",()->openShield());
         module("Tap Macros","User-approved coordinate taps; keep game visible",()->openMacro());
         module("AI Target Tap","Describe a visible button; AI finds its OCR area",()->askAiTargetTap());
+        heading("ON-DEVICE AUTO PILOT");
+        addButton("▶  START SAFE AUTO PILOT",()->confirmStartAutoPilot());
+        addButton("■  MASTER STOP — STOP ALL TAPS",()->stopAutoPilot("Master STOP pressed."));
+        TextView autoPilotInfo = new TextView(this);
+        autoPilotInfo.setText("Runs on this phone. With your permission, it can tap only clearly visible Collect, Claim and Help labels. It will not send messages, join rallies, spend gems, attack, train, or upgrade. Maximum 5 taps per session; unclear screens stop the run.");
+        autoPilotInfo.setTextColor(Color.rgb(160,190,220)); autoPilotInfo.setTextSize(12);
+        autoPilotInfo.setPadding(dp(5),dp(3),dp(5),dp(12)); root.addView(autoPilotInfo);
         addButton("RUN SAVED MACRO",()->confirmRunMacro());
         addButton("SET MACRO DELAY: "+actionDelay+" MS",()->setActionDelay());
         TextView disclaimer = new TextView(this);
@@ -442,6 +455,125 @@ public class MainActivity extends Activity {
         if(!MacroAccessibilityService.isEnabled()) { new AlertDialog.Builder(this).setTitle("Enable Accessibility").setMessage("Enable Kingdom Bot in Android Accessibility settings, then return here.").setPositiveButton("OPEN SETTINGS",(d,w)->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))).setNegativeButton("CANCEL",null).show(); return; }
         new AlertDialog.Builder(this).setTitle("Run macro?").setMessage("This will tap saved coordinates with "+actionDelay+" ms delay. Keep Lords Mobile visible. Start now?").setPositiveButton("RUN",(d,w)->{ boolean ok=MacroAccessibilityService.start(plan,actionDelay); Toast.makeText(this,ok?"Macro started":"No valid coordinates or macro already running.",Toast.LENGTH_LONG).show(); }).setNegativeButton("CANCEL",null).show();
     }
+    private void confirmStartAutoPilot() {
+        if (!prefs.getBoolean("full_control_mode",false)) {
+            new AlertDialog.Builder(this).setTitle("Enable Full Control first")
+                .setMessage("Turn on FULL CONTROL MODE and review its warning before starting Auto Pilot.")
+                .setPositiveButton("OK",null).show();
+            return;
+        }
+        if (!MacroAccessibilityService.isEnabled()) {
+            new AlertDialog.Builder(this).setTitle("Accessibility required")
+                .setMessage("Enable RallyMax in Android Accessibility settings. Review Android's system warning before allowing the service.")
+                .setPositiveButton("OPEN SETTINGS",(d,w)->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))
+                .setNegativeButton("CANCEL",null).show();
+            return;
+        }
+        if (!MacroAccessibilityService.isGameForeground()) {
+            new AlertDialog.Builder(this).setTitle("Open Lords Mobile first")
+                .setMessage("Open Lords Mobile and keep it in the foreground. Auto Pilot will stop if you leave the game.")
+                .setPositiveButton("LAUNCH GAME",(d,w)->launchSelectedGame())
+                .setNegativeButton("CANCEL",null).show();
+            return;
+        }
+        long scanTime=prefs.getLong("last_live_ocr_time",0L);
+        if (scanTime==0L || System.currentTimeMillis()-scanTime>5000L) {
+            new AlertDialog.Builder(this).setTitle("Live OCR required")
+                .setMessage("Start Live Auto OCR, approve Android's screen-capture prompt, then return and start Auto Pilot.")
+                .setPositiveButton("START LIVE OCR",(d,w)->startLiveCapture())
+                .setNegativeButton("CANCEL",null).show();
+            return;
+        }
+        new AlertDialog.Builder(this).setTitle("Start safe Auto Pilot?")
+            .setMessage("RallyMax will run on this OPPO itself. It may tap only clearly recognized Collect, Claim, or Help labels, up to 5 times. It stops if the screen is unclear, OCR becomes stale, or you leave the game. It will never auto-send messages, join rallies, attack, buy, spend gems, train, or upgrade.")
+            .setPositiveButton("START",(d,w)->startAutoPilot())
+            .setNegativeButton("CANCEL",null).show();
+    }
+
+    private void startAutoPilot() {
+        autoPilotHandler.removeCallbacksAndMessages(null);
+        autoPilotRunning=true;
+        autoPilotActions=0;
+        lastAutoPilotOcr="";
+        autoPilotStartedAt=System.currentTimeMillis();
+        status.setText("AUTO PILOT ACTIVE — safe visible tasks only");
+        autoPilotHandler.postDelayed(this::runAutoPilotStep,1200L);
+    }
+
+    private boolean isSafeAutoPilotLabel(String value) {
+        String label=value.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9 ]"," ").trim().replaceAll("\\s+"," ");
+        if (label.isEmpty() || label.length()>48) return false;
+        String[] blocked={"buy","gem","speed","attack","rally","join","send","upgrade","train","use","confirm","purchase","teleport","shield","heal","research","march","battle"};
+        for(String word:blocked) if(label.contains(word)) return false;
+        return label.equals("collect") || label.startsWith("collect ")
+            || label.equals("claim") || label.startsWith("claim ")
+            || label.equals("help") || label.startsWith("help ");
+    }
+
+    private void runAutoPilotStep() {
+        if(!autoPilotRunning) return;
+        if(!MacroAccessibilityService.isEnabled() || !MacroAccessibilityService.isGameForeground()) {
+            stopAutoPilot("Auto Pilot stopped: Accessibility unavailable or Lords Mobile left foreground.");
+            return;
+        }
+        if(System.currentTimeMillis()-autoPilotStartedAt>120000L) {
+            stopAutoPilot("Auto Pilot session limit reached (2 minutes).");
+            return;
+        }
+        long scanTime=prefs.getLong("last_live_ocr_time",0L);
+        if(scanTime==0L || System.currentTimeMillis()-scanTime>5000L) {
+            stopAutoPilot("Auto Pilot stopped because live OCR became stale.");
+            return;
+        }
+        String ocr=prefs.getString("last_ocr_text","");
+        if(ocr.trim().isEmpty() || ocr.equals(lastAutoPilotOcr)) {
+            autoPilotHandler.postDelayed(this::runAutoPilotStep,1100L);
+            return;
+        }
+        String raw=prefs.getString("last_ocr_boxes","");
+        try {
+            JSONArray boxes=new JSONArray(raw);
+            for(int i=0;i<boxes.length();i++) {
+                JSONObject box=boxes.optJSONObject(i);
+                if(box==null) continue;
+                String label=box.optString("text","");
+                if(!isSafeAutoPilotLabel(label)) continue;
+                float x=(box.optInt("left")+box.optInt("right"))/2f;
+                float y=(box.optInt("top")+box.optInt("bottom"))/2f;
+                lastAutoPilotOcr=ocr;
+                if(!MacroAccessibilityService.tapAt(x,y)) {
+                    stopAutoPilot("Auto Pilot stopped because Android rejected the tap.");
+                    return;
+                }
+                autoPilotActions++;
+                status.setText("AUTO PILOT: "+autoPilotActions+"/"+MAX_AUTO_PILOT_ACTIONS+" — "+label);
+                if(autoPilotActions>=MAX_AUTO_PILOT_ACTIONS) {
+                    autoPilotHandler.postDelayed(()->stopAutoPilot("Safe Auto Pilot completed its 5-action limit."),900L);
+                } else {
+                    autoPilotHandler.postDelayed(this::runAutoPilotStep,1800L);
+                }
+                return;
+            }
+            lastAutoPilotOcr=ocr;
+            autoPilotHandler.postDelayed(this::runAutoPilotStep,1100L);
+        } catch(Exception error) {
+            stopAutoPilot("Auto Pilot stopped because OCR locations could not be read.");
+        }
+    }
+
+    private void stopAutoPilot(String reason) {
+        autoPilotRunning=false;
+        autoPilotHandler.removeCallbacksAndMessages(null);
+        MacroAccessibilityService.stop();
+        if(status!=null) status.setText(reason);
+    }
+
+    @Override protected void onDestroy() {
+        stopAutoPilot("RallyMax closed.");
+        aiExecutor.shutdownNow();
+        super.onDestroy();
+    }
+
     private void showOcrStatus() {
         Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
         pick.setType("image/*");
