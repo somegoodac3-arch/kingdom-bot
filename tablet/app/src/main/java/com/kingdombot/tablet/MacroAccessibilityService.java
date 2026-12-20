@@ -16,8 +16,9 @@ public class MacroAccessibilityService extends AccessibilityService {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final List<float[]> points = new ArrayList<>();
     private boolean running;
+    private boolean gameForeground;
     private int index, delayMs = 1000;
-    @Override public void onServiceConnected() { super.onServiceConnected(); instance = this; }
+    @Override public void onServiceConnected() { super.onServiceConnected(); instance = this; gameForeground=false; }
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
         if (event == null || (event.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
                 && event.getEventType() != AccessibilityEvent.TYPE_WINDOWS_CHANGED)) return;
@@ -37,7 +38,8 @@ public class MacroAccessibilityService extends AccessibilityService {
             } catch (PackageManager.NameNotFoundException ignored) {}
         }
         if (game != null) {
-            SharedPreferences prefs = getSharedPreferences("kingdom_bot", MODE_PRIVATE);
+            gameForeground=true;
+            SharedPreferences prefs = getSharedPreferences("rallymax", MODE_PRIVATE);
             String previous = prefs.getString("selected_game", "Lords Mobile");
             if (!game.equals(previous)) stopMacro();
             prefs.edit()
@@ -45,21 +47,25 @@ public class MacroAccessibilityService extends AccessibilityService {
                 .putString("active_game_package", pkg)
                 .putLong("last_game_detected", System.currentTimeMillis())
                 .apply();
-        } else if (running) {
-            // Never continue coordinate taps after the user leaves a recognized game.
-            stopMacro();
+        } else {
+            gameForeground=false;
+            if (running) {
+                // Never continue coordinate taps after the user leaves a recognized game.
+                stopMacro();
+            }
         }
     }
-    @Override public void onInterrupt() { stopMacro(); }
-    @Override public void onDestroy() { stopMacro(); if (instance == this) instance = null; super.onDestroy(); }
+    @Override public void onInterrupt() { gameForeground=false; stopMacro(); }
+    @Override public void onDestroy() { gameForeground=false; stopMacro(); if (instance == this) instance = null; super.onDestroy(); }
     public static boolean isEnabled() { return instance != null; }
+    public static boolean isGameForeground() { return instance != null && instance.gameForeground; }
     public static boolean start(String plan, int delay) { return instance != null && instance.begin(plan, delay); }
     public static void stop() { if (instance != null) instance.stopMacro(); }
     public static boolean tapAt(float x, float y) {
-        return instance != null && instance.dispatchSingleTap(x, y);
+        return instance != null && instance.gameForeground && instance.dispatchSingleTap(x, y);
     }
     private boolean dispatchSingleTap(float x, float y) {
-        if (running || x < 0 || y < 0 ||
+        if (!gameForeground || running || x < 0 || y < 0 ||
             x >= getResources().getDisplayMetrics().widthPixels ||
             y >= getResources().getDisplayMetrics().heightPixels) return false;
         Path path = new Path(); path.moveTo(x, y);
@@ -68,6 +74,7 @@ public class MacroAccessibilityService extends AccessibilityService {
         return dispatchGesture(gesture, null, null);
     }
     private boolean begin(String plan, int delay) {
+        if (!gameForeground) return false;
         points.clear();
         for (String line : plan.split("\\r?\\n")) {
             String[] xy = line.trim().split(",");
