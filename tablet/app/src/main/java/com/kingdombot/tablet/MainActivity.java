@@ -507,9 +507,34 @@ public class MainActivity extends Activity {
         }
         new AlertDialog.Builder(this).setTitle("Start MASTER AUTOMATION?")
             .setMessage("This master switch starts the safe Auto Pilot loop. It only taps clearly recognized Collect, Claim and Guild Help labels, plus Train, Upgrade or Research when the strict OCR checks pass. It skips unclear screens. Rally invitations still need your approval. It will not attack, buy, spend gems, use speed-ups or send messages. Turn the switch OFF or press MASTER STOP to halt all taps.")
-            .setPositiveButton("START ALL SAFE TASKS",(d,w)->startAutoPilot())
+            .setPositiveButton("ENTER CODE",(d,w)->showMasterRunCode())
             .setNegativeButton("CANCEL",(d,w)->setMasterSwitch(false))
             .setOnCancelListener(d->setMasterSwitch(false)).show();
+    }
+
+    private void showMasterRunCode() {
+        EditText codeInput = new EditText(this);
+        codeInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        codeInput.setHint("4-digit start code");
+        codeInput.setSingleLine(true);
+        codeInput.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(4)});
+        int pad=dp(18);
+        LinearLayout holder=new LinearLayout(this);
+        holder.setPadding(pad,dp(8),pad,dp(4));
+        holder.addView(codeInput,new LinearLayout.LayoutParams(-1,dp(52)));
+        new AlertDialog.Builder(this).setTitle("MASTER RUN CODE")
+            .setMessage("Enter your 4-digit code to start safe automation.")
+            .setView(holder)
+            .setPositiveButton("UNLOCK & START",(d,w)->{
+                if ("3544".equals(codeInput.getText().toString().trim())) {
+                    startAutoPilot();
+                    Toast.makeText(this,"MASTER RUN STARTED",Toast.LENGTH_SHORT).show();
+                } else {
+                    setMasterSwitch(false);
+                    Toast.makeText(this,"Incorrect code. Automation remains OFF.",Toast.LENGTH_LONG).show();
+                }
+            })
+            .setNegativeButton("CANCEL",(d,w)->setMasterSwitch(false)).show();
     }
 
     private void setMasterSwitch(boolean checked) {
