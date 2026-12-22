@@ -1,4 +1,4 @@
-name: Build RallyMax APK, Windows EXE and Backup
+name: Build RallyMax APKs, Windows EXE and Backup
 on:
   push:
     branches: [main, ev-rallymax-integration]
@@ -41,6 +41,42 @@ jobs:
           path: tablet/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
+  build-legacy-pair:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          accept-android-sdk-licenses: true
+      - name: Install Android SDK
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+      - name: Restore stable RallyMax debug signing key
+        run: |
+          mkdir -p "$HOME/.config/.android"
+          base64 --decode .github/keys/rallymax-debug.keystore.b64 > "$HOME/.config/.android/debug.keystore"
+          chmod 600 "$HOME/.config/.android/debug.keystore"
+      - name: Extract original controller and receiver project
+        run: |
+          unzip Kingdom_Bot_Mobile_v1.0.0_Full_Project.zip -d legacy-project
+      - name: Build original controller and receiver APKs
+        working-directory: legacy-project
+        run: gradle --no-daemon assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kingdombot-legacy-apks
+          path: |
+            legacy-project/controller/build/outputs/apk/debug/controller-debug.apk
+            legacy-project/receiver/build/outputs/apk/debug/receiver-debug.apk
+          if-no-files-found: error
+
   build-windows:
     runs-on: windows-latest
     steps:
@@ -60,13 +96,17 @@ jobs:
 
   package-release:
     runs-on: ubuntu-24.04
-    needs: [build-tablet, build-windows]
+    needs: [build-tablet, build-legacy-pair, build-windows]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: rallymax-apk
           path: package
+      - uses: actions/download-artifact@v4
+        with:
+          name: kingdombot-legacy-apks
+          path: package/legacy
       - uses: actions/download-artifact@v4
         with:
           name: rallymax-windows-exe
@@ -91,15 +131,19 @@ jobs:
         run: |
           mkdir -p RallyMax-Update
           cp package/app-debug.apk RallyMax-Update/RallyMax.apk
+          cp package/legacy/controller-debug.apk RallyMax-Update/KingdomBot-Controller.apk
+          cp package/legacy/receiver-debug.apk RallyMax-Update/KingdomBot-Receiver.apk
           cp package/RallyMax-Desktop.exe RallyMax-Update/
           cp RallyMax-source-backup.zip RallyMax-Update/
           cat > RallyMax-Update/UPDATE-INSTRUCTIONS.txt <<'EOF'
-          RALLYMAX UPDATE PACKAGE
-          1. Android: install RallyMax.apk on the tablet. If Android asks, allow installation from this source.
-          2. Windows: run RallyMax-Desktop.exe.
-          3. Source backup: RallyMax-source-backup.zip contains the project source but excludes the private debug signing key.
-          4. Back up your local RallyMax profile before replacing files.
-          The Windows companion edits/backs up profiles and exports plans; it does not remotely control the Android game.
+          RALLYMAX + ORIGINAL KINGDOM BOT UPDATE PACKAGE
+          1. Android 16 tablet: install RallyMax.apk. It includes the current RallyMax command UI, OCR, macro and E.V. Control dashboard entry.
+          2. Optional original controller: install KingdomBot-Controller.apk on the device that will run the controller.
+          3. Optional original receiver: install KingdomBot-Receiver.apk on the separate Android receiver device and enable its Accessibility Service only if you choose to use it.
+          4. Windows: run RallyMax-Desktop.exe.
+          5. Source backup: RallyMax-source-backup.zip contains source but excludes the private debug signing key.
+          Keep the controller and receiver paired only on a trusted local network. Device actions still require Android accessibility/OS permissions.
+          The E.V. dashboard is a web companion; live device pairing is not yet implemented.
           EOF
           cd RallyMax-Update && zip -r ../RallyMax-Update.zip .
       - uses: actions/upload-artifact@v4
@@ -107,6 +151,8 @@ jobs:
           name: rallymax-complete-release
           path: |
             package/app-debug.apk
+            package/legacy/controller-debug.apk
+            package/legacy/receiver-debug.apk
             package/RallyMax-Desktop.exe
             RallyMax-source-backup.zip
             RallyMax-Update.zip
