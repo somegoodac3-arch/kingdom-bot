@@ -3,7 +3,6 @@ package com.kingdombot.tablet;
 import android.app.Activity;
 import android.os.Bundle;
 import android.graphics.Color;
-import android.view.View;
 import android.webkit.SslErrorHandler;
 import android.net.http.SslError;
 import android.webkit.WebResourceRequest;
@@ -13,11 +12,10 @@ import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import android.widget.Toast;
 
 public class EvControlActivity extends Activity {
-    private static final String HOME = "https://hydrabot.floot.app/";
-    private static final String ALLOWED_HOST = "hydrabot.floot.app";
+    private static final String HOME = "https://e-v-control-pn4v1i.v2.appdeploy.ai/";
+    private static final String ALLOWED_HOST = "e-v-control-pn4v1i.v2.appdeploy.ai";
     private WebView webView;
     private TextView connectionLabel;
 
