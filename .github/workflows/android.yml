@@ -4,7 +4,9 @@ on:
     branches: [main, ev-rallymax-integration]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
+env:
+  RELEASE_TAG: ${{ github.run_number }}
 jobs:
   build-tablet:
     runs-on: ubuntu-24.04
@@ -35,14 +37,16 @@ jobs:
         run: gradle --no-daemon assembleDebug
       - name: Print Android signing fingerprints
         run: gradle --no-daemon :app:signingReport
-      - uses: actions/upload-artifact@v4
-        with:
-          name: rallymax-apk
-          path: tablet/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
+      - name: Create private build release and upload tablet APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$RELEASE_TAG" --title "RallyMax build ${{ github.run_number }}" --notes "Automated private build from commit ${{ github.sha }}." --prerelease
+          gh release upload "$RELEASE_TAG" app/build/outputs/apk/debug/app-debug.apk#RallyMax.apk
 
   build-legacy-pair:
     runs-on: ubuntu-24.04
+    needs: [build-tablet]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -64,24 +68,22 @@ jobs:
           base64 --decode .github/keys/rallymax-debug.keystore.b64 > "$HOME/.config/.android/debug.keystore"
           chmod 600 "$HOME/.config/.android/debug.keystore"
       - name: Extract original controller and receiver project
-        run: |
-          unzip Kingdom_Bot_Mobile_v1.0.0_Full_Project.zip -d legacy-project
+        run: unzip Kingdom_Bot_Mobile_v1.0.0_Full_Project.zip -d legacy-project
       - name: Fix missing Android screen-capture imports in legacy controller
         run: |
           sed -i '2i import android.media.projection.MediaProjection;\nimport android.media.projection.MediaProjectionManager;' legacy-project/controller/src/main/java/com/kingdombot/controller/MainActivity.java
       - name: Build original controller and receiver APKs
         working-directory: legacy-project
         run: gradle --no-daemon assembleDebug
-      - uses: actions/upload-artifact@v4
-        with:
-          name: kingdombot-legacy-apks
-          path: |
-            legacy-project/controller/build/outputs/apk/debug/controller-debug.apk
-            legacy-project/receiver/build/outputs/apk/debug/receiver-debug.apk
-          if-no-files-found: error
+      - name: Upload controller and receiver APKs to private build release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "$RELEASE_TAG" legacy-project/controller/build/outputs/apk/debug/controller-debug.apk#KingdomBot-Controller.apk legacy-project/receiver/build/outputs/apk/debug/receiver-debug.apk#KingdomBot-Receiver.apk
 
   build-windows:
     runs-on: windows-latest
+    needs: [build-legacy-pair]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -91,29 +93,20 @@ jobs:
         run: python -m pip install --upgrade pyinstaller
       - name: Build Windows executable
         run: pyinstaller --noconfirm --clean --onefile --windowed --name RallyMax-Desktop desktop/rallymax_desktop.py
-      - uses: actions/upload-artifact@v4
-        with:
-          name: rallymax-windows-exe
-          path: dist/RallyMax-Desktop.exe
-          if-no-files-found: error
+      - name: Upload Windows executable to private build release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$env:RELEASE_TAG" dist/RallyMax-Desktop.exe
 
   package-release:
     runs-on: ubuntu-24.04
     needs: [build-tablet, build-legacy-pair, build-windows]
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: rallymax-apk
-          path: package
-      - uses: actions/download-artifact@v4
-        with:
-          name: kingdombot-legacy-apks
-          path: package/legacy
-      - uses: actions/download-artifact@v4
-        with:
-          name: rallymax-windows-exe
-          path: package
+      - name: Download built files from private release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "$RELEASE_TAG" --dir package
       - name: Create source backup without signing key
         run: |
           python - <<'PY'
@@ -130,12 +123,12 @@ jobs:
                           continue
                       z.write(p, rel)
           PY
-      - name: Create update package
+      - name: Create complete update package
         run: |
           mkdir -p RallyMax-Update
-          cp package/app-debug.apk RallyMax-Update/RallyMax.apk
-          cp package/legacy/controller-debug.apk RallyMax-Update/KingdomBot-Controller.apk
-          cp package/legacy/receiver-debug.apk RallyMax-Update/KingdomBot-Receiver.apk
+          cp package/RallyMax.apk RallyMax-Update/RallyMax.apk
+          cp package/KingdomBot-Controller.apk RallyMax-Update/
+          cp package/KingdomBot-Receiver.apk RallyMax-Update/
           cp package/RallyMax-Desktop.exe RallyMax-Update/
           cp RallyMax-source-backup.zip RallyMax-Update/
           cat > RallyMax-Update/UPDATE-INSTRUCTIONS.txt <<'EOF'
@@ -149,14 +142,7 @@ jobs:
           The E.V. dashboard is a web companion; live device pairing is not yet implemented.
           EOF
           cd RallyMax-Update && zip -r ../RallyMax-Update.zip .
-      - uses: actions/upload-artifact@v4
-        with:
-          name: rallymax-complete-release
-          path: |
-            package/app-debug.apk
-            package/legacy/controller-debug.apk
-            package/legacy/receiver-debug.apk
-            package/RallyMax-Desktop.exe
-            RallyMax-source-backup.zip
-            RallyMax-Update.zip
-          if-no-files-found: error
+      - name: Upload complete package and source backup to private build release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$RELEASE_TAG" RallyMax-source-backup.zip RallyMax-Update.zip
