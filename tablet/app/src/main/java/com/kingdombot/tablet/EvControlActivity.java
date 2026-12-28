@@ -72,6 +72,10 @@ public class EvControlActivity extends Activity {
         addAction(page, "START SAFE AUTO PILOT", "Only eligible, clearly verified actions are considered.", "autopilot");
         addAction(page, "MASTER STOP", "Immediately stop active macros and Auto Pilot taps.", "stop");
 
+        addSection(page, "CONNECTED DEVICES — E.V. ANYWHERE");
+        addAction(page, "CONNECT THIS TABLET", "Pair this tablet with your OPPO-hosted or cloud E.V. server.", "server_connect");
+        addAction(page, "CHECK DEVICE STATUS", "Fetch the latest online/offline status from the shared server.", "server_status");
+
         addSection(page, "APP");
         addAction(page, "CHANGE THEME", "Choose RallyMax's accent color.", "theme");
 
@@ -81,7 +85,7 @@ public class EvControlActivity extends Activity {
         foot.setTextSize(11);
         foot.setGravity(Gravity.CENTER);
         foot.setPadding(dp(8), dp(22), dp(8), dp(8));
-        page.addView(foot, new LinearLayout.LayoutParams(-1, -2));
+        foot.setText("E.V. local tools work on this device. The server connection shares status and reports; remote phone control is not enabled yet. Screen capture and Accessibility require Android permission.");\n        page.addView(foot, new LinearLayout.LayoutParams(-1, -2));
 
         setContentView(scroll);
     }
