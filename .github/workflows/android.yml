@@ -1,7 +1,7 @@
 name: Build RallyMax APKs, Windows EXE and Backup
 on:
   push:
-    branches: [main, ev-rallymax-integration]
+    branches: [main, ev-rallymax-integration, ev-anywhere-foundation]
   workflow_dispatch:
 permissions:
   contents: write
