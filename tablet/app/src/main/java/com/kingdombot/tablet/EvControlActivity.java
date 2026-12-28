@@ -127,12 +127,74 @@ public class EvControlActivity extends Activity {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
         params.bottomMargin = dp(8);
         page.addView(card, params);
+        if ("server_connect".equals(action)) {
+            card.setOnClickListener(v -> showServerSetup());
+            return;
+        }
+        if ("server_status".equals(action)) {
+            card.setOnClickListener(v -> showServerStatus());
+            return;
+        }
         card.setOnClickListener(v -> {
             Intent intent = new Intent(this, MainActivity.class);
             intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             intent.putExtra("ev_action", action);
             startActivity(intent);
             finish();
+        });
+    }
+
+
+    private void showServerSetup() {
+        LinearLayout form = new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(18), dp(8), dp(18), 0);
+        android.widget.EditText url = new android.widget.EditText(this);
+        url.setSingleLine(true);
+        url.setHint("https://your-secure-server.example");
+        url.setText(new EvServerClient(this).baseUrl());
+        form.addView(url);
+        android.widget.EditText code = new android.widget.EditText(this);
+        code.setSingleLine(true);
+        code.setHint("One-time enrollment code");
+        code.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        form.addView(code);
+        new android.app.AlertDialog.Builder(this).setTitle("Connect to E.V. Anywhere")
+            .setMessage("Enter the server URL and enrollment code created on your OPPO/cloud server. Use HTTPS for remote access.")
+            .setView(form)
+            .setPositiveButton("PAIR TABLET", (d, w) -> {
+                new EvServerClient(this).configure(url.getText().toString(), code.getText().toString(),
+                    (result, error) -> runOnUiThread(() -> {
+                        if (error != null) new android.app.AlertDialog.Builder(this).setTitle("Connection failed").setMessage(error).setPositiveButton("OK", null).show();
+                        else new android.app.AlertDialog.Builder(this).setTitle("Tablet paired").setMessage("This tablet received its own device token. You can now check the shared device list.").setPositiveButton("OK", null).show();
+                    }));
+            }).setNegativeButton("CANCEL", null).show();
+    }
+
+    private void showServerStatus() {
+        EvServerClient client = new EvServerClient(this);
+        client.heartbeat((beat, error) -> {
+            if (error != null) {
+                runOnUiThread(() -> new android.app.AlertDialog.Builder(this).setTitle("E.V. server unavailable").setMessage(error).setPositiveButton("OK", null).show());
+                return;
+            }
+            client.devices((result, deviceError) -> runOnUiThread(() -> {
+                if (deviceError != null) {
+                    new android.app.AlertDialog.Builder(this).setTitle("Could not load devices").setMessage(deviceError).setPositiveButton("OK", null).show();
+                    return;
+                }
+                org.json.JSONArray devices = result.optJSONArray("devices");
+                StringBuilder report = new StringBuilder();
+                if (devices != null) for (int i = 0; i < devices.length(); i++) {
+                    org.json.JSONObject item = devices.optJSONObject(i);
+                    if (item == null) continue;
+                    report.append(item.optString("name", item.optString("device_id")))
+                        .append("  •  ").append(item.optString("connection", "unknown"))
+                        .append("  •  ").append(item.optString("role", "")).append("\\n");
+                }
+                if (report.length() == 0) report.append("No devices enrolled yet.");
+                new android.app.AlertDialog.Builder(this).setTitle("E.V. device status").setMessage(report.toString()).setPositiveButton("OK", null).show();
+            }));
         });
     }
 }
