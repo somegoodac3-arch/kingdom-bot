@@ -190,7 +190,7 @@ public class EvControlActivity extends Activity {
                     if (item == null) continue;
                     report.append(item.optString("name", item.optString("device_id")))
                         .append("  •  ").append(item.optString("connection", "unknown"))
-                        .append("  •  ").append(item.optString("role", "")).append("\\n");
+                        .append("  •  ").append(item.optString("role", "")).append("\n");
                 }
                 if (report.length() == 0) report.append("No devices enrolled yet.");
                 new android.app.AlertDialog.Builder(this).setTitle("E.V. device status").setMessage(report.toString()).setPositiveButton("OK", null).show();
