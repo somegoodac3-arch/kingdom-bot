@@ -1,110 +1,134 @@
 package com.kingdombot.tablet;
 
 import android.app.Activity;
-import android.os.Bundle;
+import android.content.Intent;
 import android.graphics.Color;
-import android.webkit.SslErrorHandler;
-import android.net.http.SslError;
-import android.webkit.WebResourceRequest;
-import android.webkit.WebSettings;
-import android.webkit.WebView;
-import android.webkit.WebViewClient;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Bundle;
+import android.view.Gravity;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
+/** Native E.V. command hub. All actions are routed to RallyMax's existing on-device modules. */
 public class EvControlActivity extends Activity {
-    private static final String HOME = "https://e-v-control-pn4v1i.v2.appdeploy.ai/";
-    private static final String ALLOWED_HOST = "e-v-control-pn4v1i.v2.appdeploy.ai";
-    private WebView webView;
-    private TextView connectionLabel;
+    private int dp(float value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setStatusBarColor(Color.rgb(5, 12, 28));
         getWindow().setNavigationBarColor(Color.rgb(5, 12, 28));
 
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(dp(20), dp(22), dp(20), dp(28));
         page.setBackgroundColor(Color.rgb(5, 12, 28));
+        scroll.addView(page);
 
-        LinearLayout bar = new LinearLayout(this);
-        bar.setOrientation(LinearLayout.HORIZONTAL);
-        bar.setPadding(18, 12, 18, 12);
-        bar.setBackgroundColor(Color.rgb(10, 27, 52));
+        TextView eyebrow = new TextView(this);
+        eyebrow.setText("RALLYMAX  /  BUILT-IN ASSISTANT");
+        eyebrow.setTextColor(Color.rgb(91, 190, 255));
+        eyebrow.setTextSize(11);
+        eyebrow.setTypeface(null, Typeface.BOLD);
+        page.addView(eyebrow);
 
         TextView title = new TextView(this);
         title.setText("E.V. CONTROL");
         title.setTextColor(Color.WHITE);
-        title.setTextSize(16);
-        title.setTypeface(null, android.graphics.Typeface.BOLD);
-        title.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        bar.addView(title, new LinearLayout.LayoutParams(0, -1, 1));
+        title.setTextSize(30);
+        title.setTypeface(null, Typeface.BOLD);
+        title.setPadding(0, dp(7), 0, dp(4));
+        page.addView(title);
 
-        Button reload = new Button(this);
-        reload.setText("RELOAD");
-        reload.setOnClickListener(v -> {
-            if (webView != null) webView.reload();
+        TextView intro = new TextView(this);
+        intro.setText("Your native command hub. Choose a tool below; RallyMax will open its on-device feature and ask before actions that affect the game.");
+        intro.setTextColor(Color.rgb(175, 197, 225));
+        intro.setTextSize(13);
+        intro.setPadding(0, 0, 0, dp(18));
+        page.addView(intro);
+
+        addSection(page, "SCREEN INTELLIGENCE");
+        addAction(page, "LIVE SCREEN SCAN", "Read the current game screen with Android screen-capture permission.", "live_ocr");
+        addAction(page, "SCAN A SCREENSHOT", "Run on-device text recognition on an image you choose.", "screenshot_ocr");
+        addAction(page, "ONLINE AI COMMANDER", "Ask the configured Gemini service to analyze the latest scan.", "ai_online");
+        addAction(page, "OFFLINE AI COMMANDER", "Get local suggestions from the latest OCR without internet.", "ai_offline");
+
+        addSection(page, "KINGDOM TOOLS");
+        addAction(page, "KINGDOM TASKS", "Track resources, construction and research.", "kingdom");
+        addAction(page, "TROOPS", "Track training, hospitals and army tasks.", "troops");
+        addAction(page, "QUESTS & EVENTS", "Track daily, guild and VIP goals.", "quests");
+        addAction(page, "GUILD", "Track gifts, help requests and community tasks.", "guild");
+        addAction(page, "SHIELD REMINDER", "Set a local reminder for shield expiry.", "shield");
+
+        addSection(page, "AUTOMATION — APPROVAL REQUIRED");
+        addAction(page, "TAP MACROS", "Review and save coordinate-based macro steps.", "macro");
+        addAction(page, "AI TARGET TAP", "Find a visible OCR label; confirm before tapping.", "target_tap");
+        addAction(page, "START SAFE AUTO PILOT", "Only eligible, clearly verified actions are considered.", "autopilot");
+        addAction(page, "MASTER STOP", "Immediately stop active macros and Auto Pilot taps.", "stop");
+
+        addSection(page, "APP");
+        addAction(page, "CHANGE THEME", "Choose RallyMax's accent color.", "theme");
+
+        TextView foot = new TextView(this);
+        foot.setText("E.V. runs locally inside RallyMax. Screen capture and Accessibility require your Android permission. Online AI requires internet and a configured service. Device pairing is not enabled yet.");
+        foot.setTextColor(Color.rgb(140, 160, 188));
+        foot.setTextSize(11);
+        foot.setGravity(Gravity.CENTER);
+        foot.setPadding(dp(8), dp(22), dp(8), dp(8));
+        page.addView(foot, new LinearLayout.LayoutParams(-1, -2));
+
+        setContentView(scroll);
+    }
+
+    private void addSection(LinearLayout page, String label) {
+        TextView heading = new TextView(this);
+        heading.setText(label);
+        heading.setTextColor(Color.rgb(91, 190, 255));
+        heading.setTextSize(11);
+        heading.setTypeface(null, Typeface.BOLD);
+        heading.setPadding(dp(2), dp(20), 0, dp(9));
+        page.addView(heading);
+    }
+
+    private void addAction(LinearLayout page, String title, String description, String action) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(15), dp(13), dp(15), dp(13));
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(Color.rgb(16, 34, 60));
+        background.setCornerRadius(dp(15));
+        background.setStroke(dp(1), Color.rgb(43, 75, 112));
+        card.setBackground(background);
+
+        TextView name = new TextView(this);
+        name.setText(title);
+        name.setTextColor(Color.WHITE);
+        name.setTextSize(14);
+        name.setTypeface(null, Typeface.BOLD);
+        card.addView(name);
+
+        TextView detail = new TextView(this);
+        detail.setText(description);
+        detail.setTextColor(Color.rgb(166, 188, 218));
+        detail.setTextSize(12);
+        detail.setPadding(0, dp(4), 0, 0);
+        card.addView(detail);
+
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.bottomMargin = dp(8);
+        page.addView(card, params);
+        card.setOnClickListener(v -> {
+            Intent intent = new Intent(this, MainActivity.class);
+            intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            intent.putExtra("ev_action", action);
+            startActivity(intent);
+            finish();
         });
-        bar.addView(reload, new LinearLayout.LayoutParams(-2, -2));
-        page.addView(bar, new LinearLayout.LayoutParams(-1, -2));
-
-        connectionLabel = new TextView(this);
-        connectionLabel.setText("Connecting to E.V. Control…");
-        connectionLabel.setTextColor(Color.rgb(135, 220, 255));
-        connectionLabel.setTextSize(12);
-        connectionLabel.setPadding(18, 8, 18, 8);
-        page.addView(connectionLabel, new LinearLayout.LayoutParams(-1, -2));
-
-        webView = new WebView(this);
-        WebSettings settings = webView.getSettings();
-        settings.setJavaScriptEnabled(true);
-        settings.setDomStorageEnabled(true);
-        settings.setAllowFileAccess(false);
-        settings.setAllowContentAccess(false);
-        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        settings.setSupportMultipleWindows(false);
-        settings.setJavaScriptCanOpenWindowsAutomatically(false);
-        webView.setWebViewClient(new WebViewClient() {
-            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                return !isAllowed(request.getUrl().getHost());
-            }
-            @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
-                try { return !isAllowed(android.net.Uri.parse(url).getHost()); }
-                catch (Exception e) { return true; }
-            }
-            @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
-                connectionLabel.setText("Connecting securely…");
-            }
-            @Override public void onPageFinished(WebView view, String url) {
-                connectionLabel.setText("E.V. Control dashboard • secure connection");
-            }
-            @Override public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
-                handler.cancel();
-                connectionLabel.setText("Secure connection failed. Reload to try again.");
-            }
-        });
-        page.addView(webView, new LinearLayout.LayoutParams(-1, 0, 1));
-        setContentView(page);
-        webView.loadUrl(HOME);
-    }
-
-    private boolean isAllowed(String host) {
-        return ALLOWED_HOST.equalsIgnoreCase(host);
-    }
-
-    @Override public void onBackPressed() {
-        if (webView != null && webView.canGoBack()) webView.goBack();
-        else super.onBackPressed();
-    }
-
-    @Override protected void onDestroy() {
-        if (webView != null) {
-            webView.stopLoading();
-            webView.setWebViewClient(null);
-            webView.destroy();
-            webView = null;
-        }
-        super.onDestroy();
     }
 }
