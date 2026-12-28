@@ -66,6 +66,9 @@ jobs:
       - name: Extract original controller and receiver project
         run: |
           unzip Kingdom_Bot_Mobile_v1.0.0_Full_Project.zip -d legacy-project
+      - name: Fix missing Android screen-capture imports in legacy controller
+        run: |
+          sed -i '2i import android.media.projection.MediaProjection;\nimport android.media.projection.MediaProjectionManager;' legacy-project/controller/src/main/java/com/kingdombot/controller/MainActivity.java
       - name: Build original controller and receiver APKs
         working-directory: legacy-project
         run: gradle --no-daemon assembleDebug
