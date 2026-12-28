@@ -146,9 +146,42 @@ public class MainActivity extends Activity {
         getWindow().setNavigationBarColor(Color.rgb(7,13,27));
         selectedGame = prefs.getString("selected_game", "Lords Mobile");
         buildUi();
+        dispatchEvAction(getIntent());
         findGameApps();
         requestNotificationPermission();
         UpdateCheckWorker.schedule(this);
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        dispatchEvAction(intent);
+    }
+
+    private void dispatchEvAction(Intent intent) {
+        if (intent == null) return;
+        String action = intent.getStringExtra("ev_action");
+        if (action == null || action.trim().isEmpty()) return;
+        intent.removeExtra("ev_action");
+        switch (action) {
+            case "live_ocr": startLiveCapture(); break;
+            case "screenshot_ocr": showOcrStatus(); break;
+            case "ai_online": askOnlineAi(); break;
+            case "ai_offline": showAiStatus(); break;
+            case "kingdom": openChecklist("Kingdom", KINGDOM); break;
+            case "troops": openChecklist("Troops", TROOPS); break;
+            case "quests": openChecklist("Quests", QUESTS); break;
+            case "guild": openChecklist("Community", GUILD); break;
+            case "shield": openShield(); break;
+            case "macro": openMacro(); break;
+            case "target_tap": askAiTargetTap(); break;
+            case "autopilot": confirmStartAutoPilot(); break;
+            case "stop": stopAutoPilot("MASTER STOP pressed from E.V. Control."); break;
+            case "theme": showThemePicker(); break;
+            default:
+                Toast.makeText(this, "Unknown E.V. command.", Toast.LENGTH_SHORT).show();
+                break;
+        }
     }
 
     @Override protected void onResume() {
