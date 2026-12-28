@@ -1,0 +1,24 @@
+name: E.V. Anywhere server check
+on:
+  push:
+    branches: [ev-anywhere-foundation]
+    paths:
+      - 'ev-server/**'
+      - '.github/workflows/ev-server-check.yml'
+  workflow_dispatch:
+jobs:
+  python-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install server dependencies
+        run: pip install -r ev-server/requirements.txt
+      - name: Check Python syntax
+        working-directory: ev-server
+        run: python -m compileall -q server.py
+      - name: Verify API imports
+        working-directory: ev-server
+        run: python -c "from server import app; assert app.title == 'RallyMax E.V. Anywhere API'; print('API import OK')"
