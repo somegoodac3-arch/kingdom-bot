@@ -18,9 +18,9 @@ public class MainActivity extends Activity {
     private final Runnable refresh = new Runnable() {
         @Override public void run() {
             boolean online = ServerService.running;
-            statusView.setText(online ? "SERVER ONLINE" : "SERVER OFFLINE");
+            statusView.setText(online ? "NODE ONLINE" : "NODE OFFLINE");
             statusView.setTextColor(online ? 0xFF63E6BE : 0xFFFF8A80);
-            addressView.setText(online ? "http://" + getIp() + ":8765" : "Connect to Wi-Fi, then start server");
+            addressView.setText(online ? "http://" + getIp() + ":8765" : "Connect to Wi-Fi, then start node");
             handler.postDelayed(this, 1000);
         }
     };
@@ -43,16 +43,18 @@ public class MainActivity extends Activity {
         root.setBackgroundColor(0xFF101827);
 
         TextView title = new TextView(this);
-        title.setText("E.V. SERVER 1");
-        title.setTextSize(28);
+        title.setText("E.V. DEVICE NODE");
+        title.setTextSize(27);
         title.setTextColor(0xFFFFFFFF);
         title.setGravity(Gravity.CENTER);
         root.addView(title);
 
         TextView device = new TextView(this);
-        device.setText("Samsung SM-T355Y  •  Android 7.1.1");
+        device.setText(android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL
+                + "  •  Android " + android.os.Build.VERSION.RELEASE);
         device.setTextColor(0xFF9FB3C8);
         device.setGravity(Gravity.CENTER);
+        device.setPadding(0, 8, 0, 0);
         root.addView(device);
 
         statusView = new TextView(this);
@@ -69,17 +71,17 @@ public class MainActivity extends Activity {
         root.addView(addressView);
 
         Button start = new Button(this);
-        start.setText("START SERVER");
+        start.setText("START DEVICE NODE");
         start.setOnClickListener(v -> startService(new Intent(this, ServerService.class)));
         root.addView(start);
 
         Button stop = new Button(this);
-        stop.setText("STOP SERVER");
+        stop.setText("STOP DEVICE NODE");
         stop.setOnClickListener(v -> stopService(new Intent(this, ServerService.class)));
         root.addView(stop);
 
         TextView details = new TextView(this);
-        details.setText("\nAPI endpoint: /api/status\nHealth check: /\nUse devices on the same Wi-Fi network.\n\nLAN-only prototype. Do not expose it to the public internet.");
+        details.setText("\nAPI: /api/status\nDevice telemetry: /api/device\nPort: 8765\n\nInstall this same E.V. Server APK on the SM-T355Y, J4+ and OPPO A12. Add their IP addresses in the Android 16 Controller.\n\nLocal trusted Wi-Fi only. Do not expose this node to the public internet.");
         details.setTextColor(0xFF9FB3C8);
         details.setTextSize(14);
         details.setPadding(0, 22, 0, 0);
