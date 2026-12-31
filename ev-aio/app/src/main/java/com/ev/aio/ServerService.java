@@ -1,6 +1,8 @@
 package com.ev.aio;
 
 import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
@@ -47,8 +49,17 @@ public class ServerService extends Service {
         Intent open = new Intent(this, MainActivity.class);
         int pendingFlags = Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0;
         PendingIntent pending = PendingIntent.getActivity(this, 0, open, pendingFlags);
-        return new Notification.Builder(this).setContentTitle("E.V. Universal 4")
-                .setContentText("Local device hub is running")
+        Notification.Builder builder;
+        if (Build.VERSION.SDK_INT >= 26) {
+            NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            NotificationChannel channel = new NotificationChannel("ev_local_service", "E.V. Local Service", NotificationManager.IMPORTANCE_LOW);
+            manager.createNotificationChannel(channel);
+            builder = new Notification.Builder(this, "ev_local_service");
+        } else {
+            builder = new Notification.Builder(this);
+        }
+        return builder.setContentTitle("E.V. Universal 4.0.1")
+                .setContentText("Local device node service is running")
                 .setSmallIcon(android.R.drawable.stat_sys_upload_done)
                 .setOngoing(true).setContentIntent(pending).build();
     }
