@@ -29,14 +29,14 @@ public class ServerService extends Service {
     public static volatile boolean running = false;
     private volatile boolean stopping = false;
     private ServerSocket serverSocket;
-    private Thread worker;
+    private Thread worker;\n    private Thread discoveryWorker;
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (worker == null || !worker.isAlive()) {
             stopping = false;
             startForeground(42, buildNotification());
             worker = new Thread(this::serve, "EV-HTTP-Server");
-            worker.start();
+            worker.start();\n            startDiscoveryResponder();
         }
         return START_STICKY;
     }
@@ -64,6 +64,31 @@ public class ServerService extends Service {
             stopForeground(true);
             stopSelf();
         }
+    }
+
+    private void startDiscoveryResponder() {
+        discoveryWorker = new Thread(() -> {
+            java.net.DatagramSocket discovery = null;
+            try {
+                discovery = new java.net.DatagramSocket(8766);
+                discovery.setSoTimeout(1000);
+                byte[] buffer = new byte[128];
+                while (!stopping) {
+                    try {
+                        java.net.DatagramPacket packet = new java.net.DatagramPacket(buffer, buffer.length);
+                        discovery.receive(packet);
+                        String request = new String(packet.getData(), packet.getOffset(), packet.getLength(), StandardCharsets.UTF_8);
+                        if (!"EV_DISCOVER_V1".equals(request)) continue;
+                        byte[] response = deviceInfoJson().getBytes(StandardCharsets.UTF_8);
+                        java.net.DatagramPacket reply = new java.net.DatagramPacket(response, response.length, packet.getAddress(), packet.getPort());
+                        discovery.send(reply);
+                    } catch (java.net.SocketTimeoutException ignored) { }
+                }
+            } catch (Exception e) {
+                if (!stopping) Log.w("EVServer", "Discovery responder stopped", e);
+            } finally { if (discovery != null) discovery.close(); }
+        }, "EV-UDP-Discovery");
+        discoveryWorker.start();
     }
 
     private String deviceInfoJson() {
@@ -166,7 +191,7 @@ public class ServerService extends Service {
         serverSocket = null;
     }
     @Override public void onDestroy() {
-        stopping = true; running = false; closeServerSocket(); stopForeground(true); super.onDestroy();
+        stopping = true; running = false; closeServerSocket(); if (discoveryWorker != null) discoveryWorker.interrupt(); stopForeground(true); super.onDestroy();
     }
     @Override public IBinder onBind(Intent intent) { return null; }
 }
