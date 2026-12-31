@@ -13,8 +13,13 @@ Updated: 2026-12-31
 - Added a standalone Android Gradle app module at `ev-mode-manager/`.
 - Added a Soong privileged app module at `vendor/ev/apps/EVModeManager`.
 - Added a product integration fragment at `product/ev_j2lte.mk`.
-- Added a Normal / Server mode selector, foreground service, Quick Settings tile and opt-in boot restoration.
+- Added a Normal / Server mode selector, foreground service, Quick Settings tile, opt-in boot restoration, and optional dual-mode HOME activity.
+- The E.V. HOME candidate lists installed apps in Normal Mode and displays the E.V. service dashboard in Server Mode.
 - Added a GitHub Actions workflow at `.github/workflows/ev-os-mode-manager.yml` to attempt a debug APK build.
+
+## CI status
+
+GitHub Actions has started the Android app build workflow. The latest observed run was still in progress; no successful APK artifact has been confirmed yet.
 
 ## Not completed / release blockers
 
@@ -22,7 +27,7 @@ Updated: 2026-12-31
 - No full LineageOS build has been run.
 - Exact proprietary vendor blobs have not been extracted and verified from the matching Android 12.1 ROM.
 - Repack camera, thermal, Wi-Fi QR and KernelSU patches have not been fully diffed against the source commits.
-- The current mode service does not yet switch the default home surface or replace SystemUI.
+- The HOME activity is only registered as a candidate; default launcher selection and SystemUI integration remain to be tested.
 - No authenticated LAN pairing/control service or signed OTA installer has been implemented.
 - No TWRP installable E.V. OS ZIP exists.
 
