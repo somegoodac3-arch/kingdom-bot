@@ -1,11 +1,13 @@
 package com.ev.controller;
 
 import android.app.Activity;
+import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import org.json.JSONObject;
@@ -17,88 +19,104 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
 public class MainActivity extends Activity {
-    private EditText serverAddress;
-    private TextView status;
-    private TextView deviceInfo;
-    private Button connectButton;
+    private final String[] ids = {"tablet", "j4", "oppo"};
+    private final String[] names = {"SM-T355Y SERVER", "SAMSUNG J4+", "OPPO A12"};
+    private final EditText[] addresses = new EditText[3];
+    private final TextView[] statuses = new TextView[3];
+    private final TextView[] details = new TextView[3];
+    private Button refreshButton;
+    private SharedPreferences prefs;
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        prefs = getSharedPreferences("ev_devices", MODE_PRIVATE);
         getWindow().setStatusBarColor(0xFF101827);
         getWindow().setNavigationBarColor(0xFF101827);
 
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setGravity(Gravity.CENTER_HORIZONTAL);
-        root.setPadding(28, 36, 28, 28);
+        root.setPadding(22, 28, 22, 28);
         root.setBackgroundColor(0xFF101827);
+        scroll.addView(root);
 
         TextView title = new TextView(this);
-        title.setText("E.V. CONTROLLER 2");
-        title.setTextSize(28);
+        title.setText("E.V. CONTROL CENTER");
+        title.setTextSize(25);
         title.setTextColor(0xFFFFFFFF);
         title.setGravity(Gravity.CENTER);
         root.addView(title);
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("Live monitoring over your local Wi-Fi");
-        subtitle.setTextSize(14);
+        subtitle.setText("3 device nodes • Local Wi-Fi • Live status");
+        subtitle.setTextSize(13);
         subtitle.setTextColor(0xFF9FB3C8);
         subtitle.setGravity(Gravity.CENTER);
-        subtitle.setPadding(0, 8, 0, 28);
+        subtitle.setPadding(0, 8, 0, 22);
         root.addView(subtitle);
 
-        TextView label = new TextView(this);
-        label.setText("SERVER ADDRESS");
-        label.setTextColor(0xFF9FB3C8);
-        label.setTextSize(12);
-        root.addView(label);
+        for (int i = 0; i < ids.length; i++) addDeviceCard(root, i);
 
-        serverAddress = new EditText(this);
-        serverAddress.setSingleLine(true);
-        serverAddress.setTextColor(0xFFFFFFFF);
-        serverAddress.setHintTextColor(0xFF718096);
-        serverAddress.setHint("192.168.1.100:8765");
-        serverAddress.setTextSize(16);
-        serverAddress.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
-        root.addView(serverAddress, new LinearLayout.LayoutParams(-1, -2));
+        refreshButton = new Button(this);
+        refreshButton.setText("REFRESH ALL DEVICES");
+        refreshButton.setOnClickListener(v -> refreshAll());
+        root.addView(refreshButton, new LinearLayout.LayoutParams(-1, -2));
 
-        status = new TextView(this);
-        status.setText("NOT CONNECTED");
-        status.setTextColor(0xFFFFCC80);
-        status.setTextSize(18);
-        status.setGravity(Gravity.CENTER);
-        status.setPadding(0, 28, 0, 12);
-        root.addView(status);
+        TextView note = new TextView(this);
+        note.setText("\nInstall E.V. Server on the SM-T355Y, J4+ and OPPO A12. Start Server on each one. Enter each device's IP address above. Install this Controller on the Android 16 tablet.\n\nAll devices must be on the same trusted Wi-Fi. Monitoring only: no remote commands or screen control yet.");
+        note.setTextColor(0xFF9FB3C8);
+        note.setTextSize(13);
+        note.setPadding(4, 14, 4, 12);
+        root.addView(note);
+        setContentView(scroll);
+    }
 
-        deviceInfo = new TextView(this);
-        deviceInfo.setText("Device details will appear after connecting.");
-        deviceInfo.setTextColor(0xFF9FB3C8);
-        deviceInfo.setTextSize(15);
-        deviceInfo.setGravity(Gravity.CENTER);
-        deviceInfo.setPadding(8, 12, 8, 24);
-        root.addView(deviceInfo);
+    private void addDeviceCard(LinearLayout root, int index) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(16, 14, 16, 16);
+        card.setBackgroundColor(0xFF1B293B);
+        LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(-1, -2);
+        cardParams.bottomMargin = 14;
+        root.addView(card, cardParams);
 
-        connectButton = new Button(this);
-        connectButton.setText("CONNECT / REFRESH");
-        connectButton.setOnClickListener(v -> checkServer());
-        root.addView(connectButton, new LinearLayout.LayoutParams(-1, -2));
+        TextView name = new TextView(this);
+        name.setText(names[index]);
+        name.setTextColor(0xFFFFFFFF);
+        name.setTextSize(17);
+        card.addView(name);
 
-        TextView help = new TextView(this);
-        help.setText("\n1. Start E.V. Server 2 on the SM-T355Y.\n2. Enter its IP address and port 8765.\n3. Keep both devices on the same Wi-Fi.\n\nV2 reads device status only. It does not execute commands or control the screen.");
-        help.setTextColor(0xFF9FB3C8);
-        help.setTextSize(14);
-        root.addView(help);
+        addresses[index] = new EditText(this);
+        addresses[index].setSingleLine(true);
+        addresses[index].setTextColor(0xFFFFFFFF);
+        addresses[index].setHintTextColor(0xFF718096);
+        addresses[index].setHint("IP address:8765");
+        addresses[index].setText(prefs.getString(ids[index], ""));
+        addresses[index].setTextSize(15);
+        addresses[index].setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        card.addView(addresses[index], new LinearLayout.LayoutParams(-1, -2));
 
-        setContentView(root);
+        statuses[index] = new TextView(this);
+        statuses[index].setText("NOT CHECKED");
+        statuses[index].setTextColor(0xFFFFCC80);
+        statuses[index].setTextSize(14);
+        statuses[index].setPadding(0, 10, 0, 4);
+        card.addView(statuses[index]);
+
+        details[index] = new TextView(this);
+        details[index].setText("No device data yet.");
+        details[index].setTextColor(0xFFB7C8D9);
+        details[index].setTextSize(13);
+        card.addView(details[index]);
     }
 
     private String getText(String url) throws Exception {
         HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
         try {
             connection.setRequestMethod("GET");
-            connection.setConnectTimeout(5000);
-            connection.setReadTimeout(5000);
+            connection.setConnectTimeout(4500);
+            connection.setReadTimeout(4500);
             int code = connection.getResponseCode();
             InputStream input = code >= 200 && code < 400 ? connection.getInputStream() : connection.getErrorStream();
             ByteArrayOutputStream output = new ByteArrayOutputStream();
@@ -112,51 +130,57 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void checkServer() {
-        String value = serverAddress.getText().toString().trim();
-        if (value.isEmpty()) {
-            status.setText("ENTER SERVER ADDRESS");
-            status.setTextColor(0xFFFF8A80);
-            return;
-        }
-        String endpoint = value.contains("://") ? value : "http://" + value;
-        if (endpoint.endsWith("/")) endpoint = endpoint.substring(0, endpoint.length() - 1);
-        final String baseUrl = endpoint;
-        connectButton.setEnabled(false);
-        status.setText("CONNECTING...");
-        status.setTextColor(0xFFFFCC80);
-
-        new Thread(() -> {
-            boolean ok = false;
-            String message;
-            String details = "Device details unavailable. Update the server app to v2.";
-            try {
-                JSONObject health = new JSONObject(getText(baseUrl + "/api/status"));
-                ok = "online".equals(health.optString("status"));
-                if (ok) {
+    private void refreshAll() {
+        refreshButton.setEnabled(false);
+        for (int i = 0; i < ids.length; i++) {
+            final int index = i;
+            String value = addresses[i].getText().toString().trim();
+            prefs.edit().putString(ids[i], value).apply();
+            if (value.isEmpty()) {
+                statuses[i].setText("ADDRESS NOT SET");
+                statuses[i].setTextColor(0xFFFFCC80);
+                details[i].setText("Enter this device's IP and port 8765.");
+                continue;
+            }
+            String endpoint = value.contains("://") ? value : "http://" + value;
+            if (endpoint.endsWith("/")) endpoint = endpoint.substring(0, endpoint.length() - 1);
+            final String baseUrl = endpoint;
+            statuses[i].setText("CHECKING...");
+            statuses[i].setTextColor(0xFFFFCC80);
+            new Thread(() -> {
+                boolean connected = false;
+                String info;
+                try {
+                    JSONObject health = new JSONObject(getText(baseUrl + "/api/status"));
+                    if (!"online".equals(health.optString("status"))) throw new IllegalStateException("Offline");
                     JSONObject device = new JSONObject(getText(baseUrl + "/api/device"));
                     int battery = device.optInt("batteryPercent", -1);
-                    String batteryText = battery >= 0 ? battery + "%" : "Unknown";
-                    details = "DEVICE: " + device.optString("device", "Unknown")
+                    info = "DEVICE: " + device.optString("device", "Unknown")
                             + "\nANDROID: " + device.optString("android", "Unknown")
                             + " (SDK " + device.optInt("sdk", 0) + ")"
-                            + "\nBATTERY: " + batteryText
-                            + "  •  " + (device.optBoolean("charging") ? "Charging" : "Not charging")
-                            + "\nDEVICE UPTIME: " + device.optLong("uptimeMinutes") + " minutes";
+                            + "\nBATTERY: " + (battery >= 0 ? battery + "%" : "Unknown")
+                            + " • " + (device.optBoolean("charging") ? "Charging" : "Not charging")
+                            + "\nUPTIME: " + device.optLong("uptimeMinutes") + " min";
+                    connected = true;
+                } catch (Exception e) {
+                    info = "No response. Check that E.V. Server is running and the IP is correct.";
                 }
-                message = ok ? "CONNECTED — SERVER ONLINE" : "SERVER STATUS NOT AVAILABLE";
-            } catch (Exception e) {
-                message = "CONNECTION FAILED — CHECK IP, PORT AND WI-FI";
-            }
-            final boolean connected = ok;
-            final String result = message;
-            final String info = details;
-            runOnUiThread(() -> {
-                status.setText(result);
-                status.setTextColor(connected ? 0xFF63E6BE : 0xFFFF8A80);
-                deviceInfo.setText(info);
-                connectButton.setEnabled(true);
-            });
-        }, "EV-Device-Monitor").start();
+                final boolean ok = connected;
+                final String result = info;
+                runOnUiThread(() -> {
+                    statuses[index].setText(ok ? "ONLINE" : "OFFLINE");
+                    statuses[index].setTextColor(ok ? 0xFF63E6BE : 0xFFFF8A80);
+                    details[index].setText(result);
+                    boolean allFinished = true;
+                    for (TextView status : statuses) {
+                        if ("CHECKING...".contentEquals(status.getText())) allFinished = false;
+                    }
+                    if (allFinished) refreshButton.setEnabled(true);
+                });
+            }, "EV-Monitor-" + ids[index]).start();
+        }
+        boolean anyChecking = false;
+        for (TextView status : statuses) if ("CHECKING...".contentEquals(status.getText())) anyChecking = true;
+        if (!anyChecking) refreshButton.setEnabled(true);
     }
 }
