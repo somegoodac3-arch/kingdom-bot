@@ -149,8 +149,8 @@ public class ServerService extends Service {
             JSONObject self = new JSONObject(deviceInfoJson());
             self.put("node", Build.MODEL + " (LOCAL)");
             devices.put(self);
-            String j4 = getSharedPreferences("ev_hub", MODE_PRIVATE).getString("j4_ip", "");
-            String oppo = getSharedPreferences("ev_hub", MODE_PRIVATE).getString("oppo_ip", "");
+            String j4 = getSharedPreferences("ev_universal", MODE_PRIVATE).getString("j4_ip", "");
+            String oppo = getSharedPreferences("ev_universal", MODE_PRIVATE).getString("oppo_ip", "");
             String a = fetchChild("SAMSUNG J4+", j4);
             String b = fetchChild("OPPO A12", oppo);
             if (a != null) devices.put(new JSONObject(a));
