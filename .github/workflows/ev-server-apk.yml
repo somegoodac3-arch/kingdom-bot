@@ -50,36 +50,36 @@ jobs:
       - name: Prepare release assets
         run: |
           mkdir -p release-assets
-          cp ev-server/app/build/outputs/apk/debug/app-debug.apk release-assets/app-debug.apk
+          cp ev-server/app/build/outputs/apk/debug/app-debug.apk release-assets/ev-server.apk
           cp ev-controller/app/build/outputs/apk/debug/app-debug.apk release-assets/ev-controller.apk
 
       - name: Copy APKs into repository
         run: |
           mkdir -p apks
-          cp release-assets/app-debug.apk apks/ev-server.apk
+          cp release-assets/ev-server.apk apks/ev-server.apk
           cp release-assets/ev-controller.apk apks/ev-controller.apk
 
       - name: Commit APK files
         uses: stefanzweifel/git-auto-commit-action@v5
         with:
           branch: ev-server-1
-          commit_message: "build: add latest E.V. APKs"
+          commit_message: "build: publish E.V. v2 APKs"
           file_pattern: apks/*.apk
 
       - name: Publish APKs to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ev-server-v1.0.0
-          name: E.V. Server + Controller v1.0.0
+          tag_name: ev-v2.0.0
+          name: E.V. Multi-Device v2.0.0
           body: |
-            E.V. local-network prototype.
+            E.V. v2 local-network device monitoring.
 
-            - app-debug.apk: install on Samsung Galaxy Tab 4 LTE SM-T355Y (Android 7.1.1) and tap Start Server.
-            - ev-controller.apk: install on the Android 16 OPD2481 tablet, enter the server IP shown by the server app, and tap Connect.
+            - ev-server.apk: install on the Samsung SM-T355Y, Samsung J4+ and OPPO A12. Start Device Node on all three and note each IP address.
+            - ev-controller.apk: install on the Android 16 OPD2481 tablet. Enter each node IP in its matching card and tap Refresh All Devices.
 
-            Both devices must be on the same trusted Wi-Fi network. This prototype only checks connectivity and server status; it does not yet provide remote device control. Do not expose the server to the public internet.
+            The controller shows online/offline state, device model, Android version, battery percentage, charging state and uptime. All devices must be on the same trusted Wi-Fi network. Monitoring only; no remote commands or screen control. Do not expose nodes to the public internet.
           files: |
-            release-assets/app-debug.apk
+            release-assets/ev-server.apk
             release-assets/ev-controller.apk
           overwrite_files: true
           fail_on_unmatched_files: true
