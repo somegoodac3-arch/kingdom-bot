@@ -6,19 +6,15 @@
 
     <application
         android:allowBackup="false"
-        android:label="E.V. Server 1"
+        android:label="E.V. Device Node 2"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="true">
-        <activity
-            android:name=".MainActivity"
-            android:exported="true">
+        <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <service
-            android:name=".ServerService"
-            android:exported="false" />
+        <service android:name=".ServerService" android:exported="false" />
     </application>
 </manifest>
