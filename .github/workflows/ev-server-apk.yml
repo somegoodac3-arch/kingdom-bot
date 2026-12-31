@@ -1,10 +1,11 @@
-name: Build E.V. Server APK
+name: Build E.V. Server and Controller APKs
 
 on:
   push:
     branches: [ev-server-1]
     paths:
       - 'ev-server/**'
+      - 'ev-controller/**'
       - '.github/workflows/ev-server-apk.yml'
   workflow_dispatch:
 
@@ -12,7 +13,7 @@ permissions:
   contents: write
 
 jobs:
-  build-apk:
+  build-apks:
     runs-on: ubuntu-24.04
     steps:
       - name: Check out source
@@ -38,18 +39,34 @@ jobs:
       - name: Install Android platform and build tools
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
 
-      - name: Build debug APK
+      - name: Build E.V. Server APK
         working-directory: ev-server
         run: gradle --no-daemon assembleDebug
 
-      - name: Publish APK as GitHub Release
+      - name: Build E.V. Controller APK
+        working-directory: ev-controller
+        run: gradle --no-daemon assembleDebug
+
+      - name: Prepare release assets
+        run: |
+          mkdir -p release-assets
+          cp ev-server/app/build/outputs/apk/debug/app-debug.apk release-assets/app-debug.apk
+          cp ev-controller/app/build/outputs/apk/debug/app-debug.apk release-assets/ev-controller.apk
+
+      - name: Publish APKs to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ev-server-v1.0.0
-          name: E.V. Server v1.0.0
+          name: E.V. Server + Controller v1.0.0
           body: |
-            First E.V. Server prototype for Samsung Galaxy Tab 4 LTE SM-T355Y (Android 7.1.1).
-            Install the APK, open the app, and tap Start Server.
-            LAN-only prototype on port 8765. Do not expose it to the public internet.
-          files: ev-server/app/build/outputs/apk/debug/app-debug.apk
+            E.V. local-network prototype.
+
+            - app-debug.apk: install on Samsung Galaxy Tab 4 LTE SM-T355Y (Android 7.1.1) and tap Start Server.
+            - ev-controller.apk: install on the Android 16 OPD2481 tablet, enter the server IP shown by the server app, and tap Connect.
+
+            Both devices must be on the same trusted Wi-Fi network. This prototype only checks connectivity and server status; it does not yet provide remote device control. Do not expose the server to the public internet.
+          files: |
+            release-assets/app-debug.apk
+            release-assets/ev-controller.apk
+          overwrite_files: true
           fail_on_unmatched_files: true
