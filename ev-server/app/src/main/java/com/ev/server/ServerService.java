@@ -29,14 +29,16 @@ public class ServerService extends Service {
     public static volatile boolean running = false;
     private volatile boolean stopping = false;
     private ServerSocket serverSocket;
-    private Thread worker;\n    private Thread discoveryWorker;
+    private Thread worker;
+    private Thread discoveryWorker;
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (worker == null || !worker.isAlive()) {
             stopping = false;
             startForeground(42, buildNotification());
             worker = new Thread(this::serve, "EV-HTTP-Server");
-            worker.start();\n            startDiscoveryResponder();
+            worker.start();
+            startDiscoveryResponder();
         }
         return START_STICKY;
     }
@@ -178,9 +180,15 @@ public class ServerService extends Service {
             OutputStream out = socket.getOutputStream();
             String reason = status == 200 ? "OK" : "Not Found";
             String headers = "HTTP/1.1 " + status + " " + reason
-                    + "\r\nContent-Type: application/json; charset=utf-8"
-                    + "\r\nContent-Length: " + bytes.length
-                    + "\r\nConnection: close\r\nAccess-Control-Allow-Origin: *\r\n\r\n";
+                    + "\r
+Content-Type: application/json; charset=utf-8"
+                    + "\r
+Content-Length: " + bytes.length
+                    + "\r
+Connection: close\r
+Access-Control-Allow-Origin: *\r
+\r
+";
             out.write(headers.getBytes(StandardCharsets.US_ASCII)); out.write(bytes); out.flush();
         } catch (Exception e) { Log.w("EVServer", "Client request failed", e); }
         finally { try { socket.close(); } catch (Exception ignored) { } }
