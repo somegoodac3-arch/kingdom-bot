@@ -17,4 +17,4 @@ The Soong module and matching source copies are under `../vendor/ev/apps/EVModeM
 This is an alpha system-integration foundation, not the completed operating-system integration. It does not replace SystemUI or the Android framework. No signed ROM or APK build has been verified yet.
 
 ## Build
-Open this directory as an Android Gradle project with Android Gradle Plugin 8.7.3 and JDK 17 or 21. Compile SDK 35 is configured.
+Open this directory as an Android Gradle project with Android Gradle Plugin 8.7.3 and JDK 17 or 21. Compile SDK 35 is configured. The GitHub Actions workflow installs Android platform-tools, Android 35 platform APIs and Build Tools 35.0.0 before building.
