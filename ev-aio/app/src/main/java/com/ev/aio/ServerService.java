@@ -58,7 +58,7 @@ public class ServerService extends Service {
         } else {
             builder = new Notification.Builder(this);
         }
-        return builder.setContentTitle("E.V. Universal 4.0.1")
+        return builder.setContentTitle("E.V. Universal 4.0.2")
                 .setContentText("Local device node service is running")
                 .setSmallIcon(android.R.drawable.stat_sys_upload_done)
                 .setOngoing(true).setContentIntent(pending).build();
