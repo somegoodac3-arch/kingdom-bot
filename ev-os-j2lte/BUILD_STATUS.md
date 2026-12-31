@@ -19,11 +19,11 @@ Updated: 2026-12-31
 
 ## CI status
 
-GitHub Actions has started the Android app build workflow. The latest observed run was still in progress; no successful APK artifact has been confirmed yet.
+GitHub Actions debug APK build succeeded (run #15, commit `74521257cfc1c56b4f37cb82f247c31928549744`). The APK artifact was downloaded and verified as an Android package. SHA-256: `569b3cfeeeaec36a8c4d80b159365290f25dbd568c2bc3b3c23014d8728a3446`. This is a debug-signed app APK, not a platform-signed system image.
 
 ## Not completed / release blockers
 
-- No successful APK build result has been returned by CI; no verified APK artifact is available.
+- A debug APK is now built and available; it is not platform-signed, so the privileged Quick Settings tile requires the ROM-integrated build.
 - No full LineageOS build has been run.
 - Exact proprietary vendor blobs have not been extracted and verified from the matching Android 12.1 ROM.
 - Repack camera, thermal, Wi-Fi QR and KernelSU patches have not been fully diffed against the source commits.
