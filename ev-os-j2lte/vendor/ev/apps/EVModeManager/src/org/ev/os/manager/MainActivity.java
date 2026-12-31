@@ -22,6 +22,11 @@ public final class MainActivity extends Activity {
         render();
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        if (prefs != null) render();
+    }
+
     private void render() {
         boolean server = prefs.getBoolean("server_mode", false);
         LinearLayout root = new LinearLayout(this);
