@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-apk:
@@ -42,10 +42,14 @@ jobs:
         working-directory: ev-server
         run: gradle --no-daemon assembleDebug
 
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
+      - name: Publish APK as GitHub Release
+        uses: softprops/action-gh-release@v2
         with:
-          name: ev-server-1-debug-apk
-          path: ev-server/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
+          tag_name: ev-server-v1.0.0
+          name: E.V. Server v1.0.0
+          body: |
+            First E.V. Server prototype for Samsung Galaxy Tab 4 LTE SM-T355Y (Android 7.1.1).
+            Install the APK, open the app, and tap Start Server.
+            LAN-only prototype on port 8765. Do not expose it to the public internet.
+          files: ev-server/app/build/outputs/apk/debug/app-debug.apk
+          fail_on_unmatched_files: true
