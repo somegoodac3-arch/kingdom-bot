@@ -82,13 +82,12 @@ public class MainActivity extends Activity {
         String value = hubAddress.getText().toString().trim();
         prefs.edit().putString("hub_ip", value).apply();
         if (value.isEmpty()) { status.setText("ENTER HUB IP"); return; }
-        String base = value.startsWith("http://") || value.startsWith("https://") ? value : "http://" + value;
-        if (base.endsWith("/")) base = base.substring(0, base.length() - 1);
+        final String requestBase = (value.startsWith("http://") || value.startsWith("https://") ? value : "http://" + value);
+        final String hubUrl = requestBase.endsWith("/") ? requestBase.substring(0, requestBase.length() - 1) : requestBase;
         refreshButton.setEnabled(false); status.setText("CHECKING HUB...");
         new Thread(() -> {
             try {
-                final String requestBase = base;
-                JSONArray array = new JSONArray(getText(requestBase + "/api/devices"));
+                JSONArray array = new JSONArray(getText(hubUrl + "/api/devices"));
                 StringBuilder output = new StringBuilder();
                 int online = 0;
                 for (int i = 0; i < array.length(); i++) {
