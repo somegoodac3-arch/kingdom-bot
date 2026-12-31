@@ -49,13 +49,13 @@ jobs:
         uses: stefanzweifel/git-auto-commit-action@v5
         with:
           branch: ev-server-1
-          commit_message: "build: publish E.V. Universal AIO v4.0.1"
+          commit_message: "build: publish E.V. Universal AIO v4.0.2"
           file_pattern: apks/ev-universal.apk
       - name: Publish Universal APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ev-v4.0.1
-          name: E.V. Universal AIO v4.0.1
+          tag_name: ev-v4.0.2
+          name: E.V. Universal AIO v4.0.2
           body: |
             One universal sideload APK for all four devices. Includes an Android 8+ foreground-service notification channel fix.
 
