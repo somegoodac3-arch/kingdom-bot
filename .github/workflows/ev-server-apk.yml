@@ -1,23 +1,22 @@
-name: Build E.V. Hub and Controller APKs
+name: Build E.V. Universal AIO APK
 
 on:
   push:
     branches: [ev-server-1]
     paths:
-      - 'ev-server/**'
-      - 'ev-controller/**'
+      - 'ev-aio/**'
       - '.github/workflows/ev-server-apk.yml'
   workflow_dispatch:
 
 concurrency:
-  group: ev-multi-device-apks
+  group: ev-universal-aio
   cancel-in-progress: true
 
 permissions:
   contents: write
 
 jobs:
-  build-apks:
+  build-universal:
     runs-on: ubuntu-24.04
     steps:
       - name: Check out source
@@ -38,43 +37,35 @@ jobs:
           accept-android-sdk-licenses: true
       - name: Install Android platform and build tools
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
-      - name: Build E.V. Server APK
-        working-directory: ev-server
+      - name: Build Universal E.V. APK
+        working-directory: ev-aio
         run: gradle --no-daemon assembleDebug
-      - name: Build E.V. Controller APK
-        working-directory: ev-controller
-        run: gradle --no-daemon assembleDebug
-      - name: Prepare release assets
+      - name: Prepare release asset
         run: |
-          mkdir -p release-assets
-          cp ev-server/app/build/outputs/apk/debug/app-debug.apk release-assets/ev-server.apk
-          cp ev-controller/app/build/outputs/apk/debug/app-debug.apk release-assets/ev-controller.apk
-      - name: Copy APKs into repository
-        run: |
-          mkdir -p apks
-          cp release-assets/ev-server.apk apks/ev-server.apk
-          cp release-assets/ev-controller.apk apks/ev-controller.apk
-      - name: Commit APK files
+          mkdir -p release-assets apks
+          cp ev-aio/app/build/outputs/apk/debug/app-debug.apk release-assets/ev-universal.apk
+          cp release-assets/ev-universal.apk apks/ev-universal.apk
+      - name: Commit APK to repository
         uses: stefanzweifel/git-auto-commit-action@v5
         with:
           branch: ev-server-1
-          commit_message: "build: publish E.V. v3 hub APKs"
-          file_pattern: apks/*.apk
-      - name: Publish APKs to GitHub Release
+          commit_message: "build: publish E.V. Universal AIO v4.0.0"
+          file_pattern: apks/ev-universal.apk
+      - name: Publish Universal APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ev-v3.0.0
-          name: E.V. Single Hub v3.0.0
+          tag_name: ev-v4.0.0
+          name: E.V. Universal AIO v4.0.0
           body: |
-            E.V. v3 single-hub local network monitoring.
+            One universal sideload APK for all four devices.
 
-            - Install ev-server.apk on SM-T355Y and use it as the hub. Enter the J4+ and OPPO A12 node IP:8765 addresses in the hub app, then start E.V. Hub.
-            - Install ev-server.apk on J4+ and OPPO A12 and start their nodes.
-            - Install ev-controller.apk on the Android 16 OPD2481 tablet. Enter only the SM-T355Y hub IP:8765 and refresh.
+            - SM-T355Y: automatically selects Hub mode.
+            - J4+ and OPPO A12: automatically select Node mode and start the local node service.
+            - OPD2481 Android 16 tablet: automatically selects Controller mode.
+            - Includes a local installed-app library to view and launch apps on the current device.
+            - Hub aggregates node status, model, Android version, battery, charging and uptime.
 
-            The hub aggregates status, model, Android version, battery, charging and uptime. All devices must be on trusted Wi-Fi. Monitoring only; no remote commands or screen control. Do not expose nodes to the public internet.
-          files: |
-            release-assets/ev-server.apk
-            release-assets/ev-controller.apk
+            All devices must be on the same trusted Wi-Fi. Enter the J4+ and OPPO A12 addresses on the hub if auto-detection does not find them. Enter only the SM-T355Y hub address on the controller. Local app library launches apps on the device where it is opened; it does not remotely control every app. Do not expose the service to the public internet.
+          files: release-assets/ev-universal.apk
           overwrite_files: true
           fail_on_unmatched_files: true
