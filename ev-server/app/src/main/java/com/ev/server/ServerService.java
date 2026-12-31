@@ -11,11 +11,18 @@ import android.os.IBinder;
 import android.os.SystemClock;
 import android.util.Log;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 import java.io.BufferedReader;
+import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.ByteArrayOutputStream;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
 public class ServerService extends Service {
@@ -38,23 +45,17 @@ public class ServerService extends Service {
         Intent open = new Intent(this, MainActivity.class);
         int pendingFlags = Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0;
         PendingIntent pending = PendingIntent.getActivity(this, 0, open, pendingFlags);
-        return new Notification.Builder(this)
-                .setContentTitle("E.V. Server 2")
-                .setContentText("Local device monitoring is running")
+        return new Notification.Builder(this).setContentTitle("E.V. Server 3")
+                .setContentText("Local device hub is running")
                 .setSmallIcon(android.R.drawable.stat_sys_upload_done)
-                .setOngoing(true)
-                .setContentIntent(pending)
-                .build();
+                .setOngoing(true).setContentIntent(pending).build();
     }
 
     private void serve() {
         try {
             serverSocket = new ServerSocket(8765);
             running = true;
-            while (!stopping) {
-                Socket client = serverSocket.accept();
-                handle(client);
-            }
+            while (!stopping) handle(serverSocket.accept());
         } catch (Exception e) {
             if (!stopping) Log.e("EVServer", "HTTP server stopped", e);
         } finally {
@@ -66,9 +67,7 @@ public class ServerService extends Service {
     }
 
     private String deviceInfoJson() {
-        int level = -1;
-        int scale = 100;
-        int plugged = 0;
+        int level = -1, scale = 100, plugged = 0;
         try {
             Intent battery = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
             if (battery != null) {
@@ -77,73 +76,97 @@ public class ServerService extends Service {
                 plugged = battery.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0);
             }
         } catch (Exception ignored) { }
-        int percent = (level >= 0 && scale > 0) ? Math.round(level * 100f / scale) : -1;
-        boolean charging = plugged != 0;
-        long uptimeMinutes = SystemClock.elapsedRealtime() / 60000L;
-        String model = Build.MODEL == null ? "Unknown" : Build.MODEL.replace("\\", "\\\\").replace("\"", "\\\"");
-        String manufacturer = Build.MANUFACTURER == null ? "Unknown" : Build.MANUFACTURER.replace("\\", "\\\\").replace("\"", "\\\"");
-        return "{\"device\":\"" + manufacturer + " " + model + "\","
-                + "\"android\":\"" + Build.VERSION.RELEASE + "\","
-                + "\"sdk\":" + Build.VERSION.SDK_INT + ","
-                + "\"batteryPercent\":" + percent + ","
-                + "\"charging\":" + charging + ","
-                + "\"uptimeMinutes\":" + uptimeMinutes + "}";
+        int percent = level >= 0 && scale > 0 ? Math.round(level * 100f / scale) : -1;
+        String model = JSONObject.quote(Build.MODEL == null ? "Unknown" : Build.MODEL);
+        String manufacturer = JSONObject.quote(Build.MANUFACTURER == null ? "Unknown" : Build.MANUFACTURER);
+        return "{\"device\":" + JSONObject.quote(Build.MANUFACTURER + " " + Build.MODEL)
+                + ",\"android\":" + JSONObject.quote(Build.VERSION.RELEASE)
+                + ",\"sdk\":" + Build.VERSION.SDK_INT
+                + ",\"batteryPercent\":" + percent
+                + ",\"charging\":" + (plugged != 0)
+                + ",\"uptimeMinutes\":" + (SystemClock.elapsedRealtime() / 60000L)
+                + ",\"status\":\"online\"}";
+    }
+
+    private String fetchChild(String label, String address) {
+        try {
+            String base = address.trim();
+            if (base.isEmpty()) return null;
+            if (!base.startsWith("http://") && !base.startsWith("https://")) base = "http://" + base;
+            if (base.endsWith("/")) base = base.substring(0, base.length() - 1);
+            HttpURLConnection c = (HttpURLConnection) new URL(base + "/api/device").openConnection();
+            c.setConnectTimeout(1800);
+            c.setReadTimeout(1800);
+            try {
+                InputStream in = c.getInputStream();
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                byte[] b = new byte[1024]; int n;
+                while ((n = in.read(b)) != -1) out.write(b, 0, n);
+                JSONObject item = new JSONObject(new String(out.toByteArray(), StandardCharsets.UTF_8));
+                item.put("node", label);
+                item.put("status", "online");
+                return item.toString();
+            } finally { c.disconnect(); }
+        } catch (Exception e) {
+            try {
+                JSONObject offline = new JSONObject();
+                offline.put("node", label);
+                offline.put("status", "offline");
+                offline.put("device", "Not reachable");
+                return offline.toString();
+            } catch (Exception ignored) { return "{}"; }
+        }
+    }
+
+    private String allDevicesJson() {
+        JSONArray devices = new JSONArray();
+        try {
+            JSONObject self = new JSONObject(deviceInfoJson());
+            self.put("node", "SM-T355Y HUB");
+            devices.put(self);
+            String j4 = getSharedPreferences("ev_hub", MODE_PRIVATE).getString("j4_ip", "");
+            String oppo = getSharedPreferences("ev_hub", MODE_PRIVATE).getString("oppo_ip", "");
+            String a = fetchChild("SAMSUNG J4+", j4);
+            String b = fetchChild("OPPO A12", oppo);
+            if (a != null) devices.put(new JSONObject(a));
+            if (b != null) devices.put(new JSONObject(b));
+        } catch (Exception e) { Log.e("EVServer", "Hub aggregation failed", e); }
+        return devices.toString();
     }
 
     private void handle(Socket socket) {
         try {
-            socket.setSoTimeout(5000);
+            socket.setSoTimeout(6000);
             BufferedReader reader = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII));
             String request = reader.readLine();
             if (request == null) { socket.close(); return; }
             String[] parts = request.split(" ");
             String path = parts.length > 1 ? parts[1] : "/";
-            String body;
-            int status = 200;
-            if ("/".equals(path)) {
-                body = "{\"service\":\"E.V. Server 2\",\"status\":\"online\"}";
-            } else if ("/api/status".equals(path)) {
-                body = "{\"name\":\"E.V. Server 2\",\"status\":\"online\",\"apiVersion\":2}";
-            } else if ("/api/device".equals(path)) {
-                body = deviceInfoJson();
-            } else {
-                status = 404;
-                body = "{\"error\":\"not_found\"}";
-            }
-            while (true) {
-                String header = reader.readLine();
-                if (header == null || header.length() == 0) break;
-            }
+            String body; int status = 200;
+            if ("/".equals(path)) body = "{\"service\":\"E.V. Server 3\",\"status\":\"online\"}";
+            else if ("/api/status".equals(path)) body = "{\"name\":\"E.V. Hub\",\"status\":\"online\",\"apiVersion\":3}";
+            else if ("/api/device".equals(path)) body = deviceInfoJson();
+            else if ("/api/devices".equals(path)) body = allDevicesJson();
+            else { status = 404; body = "{\"error\":\"not_found\"}"; }
+            while (true) { String h = reader.readLine(); if (h == null || h.length() == 0) break; }
             byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
             OutputStream out = socket.getOutputStream();
             String reason = status == 200 ? "OK" : "Not Found";
             String headers = "HTTP/1.1 " + status + " " + reason
                     + "\r\nContent-Type: application/json; charset=utf-8"
                     + "\r\nContent-Length: " + bytes.length
-                    + "\r\nConnection: close"
-                    + "\r\nAccess-Control-Allow-Origin: *\r\n\r\n";
-            out.write(headers.getBytes(StandardCharsets.US_ASCII));
-            out.write(bytes);
-            out.flush();
-        } catch (Exception e) {
-            Log.w("EVServer", "Client request failed", e);
-        } finally {
-            try { socket.close(); } catch (Exception ignored) { }
-        }
+                    + "\r\nConnection: close\r\nAccess-Control-Allow-Origin: *\r\n\r\n";
+            out.write(headers.getBytes(StandardCharsets.US_ASCII)); out.write(bytes); out.flush();
+        } catch (Exception e) { Log.w("EVServer", "Client request failed", e); }
+        finally { try { socket.close(); } catch (Exception ignored) { } }
     }
 
     private void closeServerSocket() {
         try { if (serverSocket != null) serverSocket.close(); } catch (Exception ignored) { }
         serverSocket = null;
     }
-
     @Override public void onDestroy() {
-        stopping = true;
-        running = false;
-        closeServerSocket();
-        stopForeground(true);
-        super.onDestroy();
+        stopping = true; running = false; closeServerSocket(); stopForeground(true); super.onDestroy();
     }
-
     @Override public IBinder onBind(Intent intent) { return null; }
 }
