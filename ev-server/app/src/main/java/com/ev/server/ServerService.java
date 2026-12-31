@@ -104,8 +104,6 @@ public class ServerService extends Service {
             }
         } catch (Exception ignored) { }
         int percent = level >= 0 && scale > 0 ? Math.round(level * 100f / scale) : -1;
-        String model = JSONObject.quote(Build.MODEL == null ? "Unknown" : Build.MODEL);
-        String manufacturer = JSONObject.quote(Build.MANUFACTURER == null ? "Unknown" : Build.MANUFACTURER);
         return "{\"device\":" + JSONObject.quote(Build.MANUFACTURER + " " + Build.MODEL)
                 + ",\"android\":" + JSONObject.quote(Build.VERSION.RELEASE)
                 + ",\"sdk\":" + Build.VERSION.SDK_INT
@@ -180,15 +178,9 @@ public class ServerService extends Service {
             OutputStream out = socket.getOutputStream();
             String reason = status == 200 ? "OK" : "Not Found";
             String headers = "HTTP/1.1 " + status + " " + reason
-                    + "\r
-Content-Type: application/json; charset=utf-8"
-                    + "\r
-Content-Length: " + bytes.length
-                    + "\r
-Connection: close\r
-Access-Control-Allow-Origin: *\r
-\r
-";
+                    + "\r\nContent-Type: application/json; charset=utf-8"
+                    + "\r\nContent-Length: " + bytes.length
+                    + "\r\nConnection: close\r\nAccess-Control-Allow-Origin: *\r\n\r\n";
             out.write(headers.getBytes(StandardCharsets.US_ASCII)); out.write(bytes); out.flush();
         } catch (Exception e) { Log.w("EVServer", "Client request failed", e); }
         finally { try { socket.close(); } catch (Exception ignored) { } }
