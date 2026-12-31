@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+  <!-- E.V. OS J2 source integration. Revisions are upstream branches, not immutable SHAs yet. -->
+  <remote name="github" fetch="https://github.com/" />
+  <project name="samsungexynos3475/android_device_samsung_j2lte"
+           path="device/samsung/j2lte"
+           remote="github"
+           revision="lineage-19.1" />
+  <project name="samsungexynos3475/android_device_samsung_universal3475-common"
+           path="device/samsung/universal3475-common"
+           remote="github"
+           revision="lineage-19.1" />
+  <project name="samsungexynos3475/android_kernel_samsung_universal3475"
+           path="kernel/samsung/universal3475"
+           remote="github"
+           revision="lineage-19.1_ext4-backport" />
+</manifest>
