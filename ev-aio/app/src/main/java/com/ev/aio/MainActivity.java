@@ -85,6 +85,8 @@ public class MainActivity extends Activity {
     private void showController() {
         status.setText("CONTROLLER MODE • CONNECT TO THE HUB");
         hubIp = addField(prefs.getString("hub_ip",""), "SM-T355Y hub IP:8765");
+        Button scanHub = addButton("AUTO-DETECT SM-T355Y HUB");
+        scanHub.setOnClickListener(v -> discoverHub(scanHub));
         refresh = addButton("REFRESH ALL DEVICES");
         refresh.setOnClickListener(v -> refreshHub());
         output.setText("Enter the SM-T355Y hub address. The hub collects the J4+ and OPPO A12 node status. This screen uses one hub IP.");
@@ -113,6 +115,49 @@ public class MainActivity extends Activity {
         }
         TextView count = new TextView(this); count.setText("Launchable apps: "+shown);
         count.setTextColor(0xFF9FB3C8); root.addView(count,0);
+    }
+
+    private void discoverHub(Button button) {
+        button.setEnabled(false); status.setText("SEARCHING FOR SM-T355Y HUB...");
+        new Thread(() -> {
+            DatagramSocket socket = null;
+            String found = null;
+            try {
+                WifiManager wifi = (WifiManager)getApplicationContext().getSystemService(WIFI_SERVICE);
+                DhcpInfo dhcp = wifi.getDhcpInfo();
+                int broadcast = (dhcp.ipAddress & dhcp.netmask) | ~dhcp.netmask;
+                socket = new DatagramSocket();
+                socket.setBroadcast(true);
+                socket.setSoTimeout(350);
+                byte[] msg = "EV_DISCOVER_V1".getBytes(StandardCharsets.UTF_8);
+                socket.send(new DatagramPacket(msg, msg.length,
+                        InetAddress.getByName(Formatter.formatIpAddress(broadcast)), 8766));
+                long until = System.currentTimeMillis() + 3000;
+                byte[] buf = new byte[1024];
+                while (System.currentTimeMillis() < until && found == null) {
+                    try {
+                        DatagramPacket packet = new DatagramPacket(buf, buf.length);
+                        socket.receive(packet);
+                        JSONObject info = new JSONObject(new String(packet.getData(), packet.getOffset(),
+                                packet.getLength(), StandardCharsets.UTF_8));
+                        String device = info.optString("device", "").toLowerCase(Locale.ROOT);
+                        if (device.contains("t355")) found = packet.getAddress().getHostAddress() + ":8765";
+                    } catch (SocketTimeoutException ignored) { }
+                }
+            } catch (Exception ignored) {
+            } finally { if (socket != null) socket.close(); }
+            final String address = found;
+            runOnUiThread(() -> {
+                if (address != null) {
+                    hubIp.setText(address);
+                    prefs.edit().putString("hub_ip", address).apply();
+                    status.setText("SM-T355Y HUB FOUND • " + address);
+                } else {
+                    status.setText("HUB NOT FOUND • CHECK SAME WI-FI OR ENTER IP");
+                }
+                button.setEnabled(true);
+            });
+        }, "EV-Hub-Discovery").start();
     }
 
     private void refreshHub() {
