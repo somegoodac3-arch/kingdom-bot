@@ -6,20 +6,15 @@ import android.content.SharedPreferences;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.view.Gravity;
-import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 public final class MainActivity extends Activity {
     private SharedPreferences prefs;
-    private TextView modeLabel;
-    private TextView detail;
-
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         prefs = getSharedPreferences("ev_mode", MODE_PRIVATE);
-        render();
     }
 
     @Override protected void onResume() {
@@ -49,14 +44,14 @@ public final class MainActivity extends Activity {
         subtitle.setPadding(0, dp(6), 0, dp(30));
         root.addView(subtitle);
 
-        modeLabel = new TextView(this);
+        TextView modeLabel = new TextView(this);
         modeLabel.setText(server ? "SERVER MODE" : "NORMAL MODE");
         modeLabel.setTextColor(server ? 0xff72e0b2 : 0xff83b8ff);
         modeLabel.setTextSize(23);
         modeLabel.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         root.addView(modeLabel);
 
-        detail = new TextView(this);
+        TextView detail = new TextView(this);
         detail.setText(server
                 ? "E.V. background service is enabled on this device."
                 : "Android stays in its normal mode. E.V. services are stopped.");
