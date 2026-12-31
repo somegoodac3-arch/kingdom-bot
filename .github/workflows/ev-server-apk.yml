@@ -9,6 +9,10 @@ on:
       - '.github/workflows/ev-server-apk.yml'
   workflow_dispatch:
 
+concurrency:
+  group: ev-multi-device-apks
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
