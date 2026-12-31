@@ -2,6 +2,8 @@
 
 ## Confirmed source mapping
 
+The local manifest now pins immutable candidate commits rather than floating branches. These pins were confirmed readable through the GitHub repository API. They are source candidates, not proof that the full ROM can be reproduced or that the kernel has been boot-tested.
+
 | Component | Repository | Revision | Target path | Evidence |
 |---|---|---|---|---|
 | J2 device tree | https://github.com/samsungexynos3475/android_device_samsung_j2lte | lineage-19.1 | device/samsung/j2lte | Device tree declares `lineage.dependencies` for universal3475-common; BoardConfig selects `lineage-j2lte_defconfig`. |
@@ -38,6 +40,12 @@ The ROM repack notes identify:
 - KernelSU manager integration.
 
 These changes must be diffed against the selected source branch before reapplying. Avoid applying patches twice or assuming the source branch already includes every repack change.
+
+## E.V. Mode Manager alpha
+
+A standalone Android application module now lives at `ev-mode-manager/`. It has a Normal/Server mode selector, persists the local selection, and starts/stops a foreground service. It deliberately has no remote-control listener yet. This is only an app-layer prototype; the requested OS-level mode integration still requires privileged Settings/SystemUI/framework work.
+
+A GitHub Actions workflow was added at `.github/workflows/ev-os-mode-manager.yml` to produce a debug APK. No workflow run has been reported for the latest commits, so there is not yet a verified APK artifact.
 
 ## Build gates
 
