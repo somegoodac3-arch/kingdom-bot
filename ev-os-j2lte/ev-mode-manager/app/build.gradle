@@ -1,0 +1,13 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'org.ev.os.manager'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'org.ev.os.manager'
+        minSdk 23
+        targetSdk 28
+        versionCode 1
+        versionName '0.1.0-alpha'
+    }
+}
