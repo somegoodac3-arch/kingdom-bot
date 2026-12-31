@@ -53,6 +53,19 @@ jobs:
           cp ev-server/app/build/outputs/apk/debug/app-debug.apk release-assets/app-debug.apk
           cp ev-controller/app/build/outputs/apk/debug/app-debug.apk release-assets/ev-controller.apk
 
+      - name: Copy APKs into repository
+        run: |
+          mkdir -p apks
+          cp release-assets/app-debug.apk apks/ev-server.apk
+          cp release-assets/ev-controller.apk apks/ev-controller.apk
+
+      - name: Commit APK files
+        uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          branch: ev-server-1
+          commit_message: "build: add latest E.V. APKs"
+          file_pattern: apks/*.apk
+
       - name: Publish APKs to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
