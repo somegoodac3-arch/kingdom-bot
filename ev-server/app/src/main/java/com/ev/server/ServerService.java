@@ -1,12 +1,14 @@
 package com.ev.server;
 
 import android.app.Notification;
-import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.os.BatteryManager;
 import android.os.Build;
 import android.os.IBinder;
+import android.os.SystemClock;
 import android.util.Log;
 
 import java.io.BufferedReader;
@@ -36,13 +38,13 @@ public class ServerService extends Service {
         Intent open = new Intent(this, MainActivity.class);
         int pendingFlags = Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0;
         PendingIntent pending = PendingIntent.getActivity(this, 0, open, pendingFlags);
-        Notification.Builder builder = new Notification.Builder(this)
-                .setContentTitle("E.V. Server 1")
-                .setContentText("Local Wi-Fi server is running")
+        return new Notification.Builder(this)
+                .setContentTitle("E.V. Server 2")
+                .setContentText("Local device monitoring is running")
                 .setSmallIcon(android.R.drawable.stat_sys_upload_done)
                 .setOngoing(true)
-                .setContentIntent(pending);
-        return builder.build();
+                .setContentIntent(pending)
+                .build();
     }
 
     private void serve() {
@@ -63,6 +65,31 @@ public class ServerService extends Service {
         }
     }
 
+    private String deviceInfoJson() {
+        int level = -1;
+        int scale = 100;
+        int plugged = 0;
+        try {
+            Intent battery = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            if (battery != null) {
+                level = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+                scale = battery.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+                plugged = battery.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0);
+            }
+        } catch (Exception ignored) { }
+        int percent = (level >= 0 && scale > 0) ? Math.round(level * 100f / scale) : -1;
+        boolean charging = plugged != 0;
+        long uptimeMinutes = SystemClock.elapsedRealtime() / 60000L;
+        String model = Build.MODEL == null ? "Unknown" : Build.MODEL.replace("\\", "\\\\").replace("\"", "\\\"");
+        String manufacturer = Build.MANUFACTURER == null ? "Unknown" : Build.MANUFACTURER.replace("\\", "\\\\").replace("\"", "\\\"");
+        return "{\"device\":\"" + manufacturer + " " + model + "\","
+                + "\"android\":\"" + Build.VERSION.RELEASE + "\","
+                + "\"sdk\":" + Build.VERSION.SDK_INT + ","
+                + "\"batteryPercent\":" + percent + ","
+                + "\"charging\":" + charging + ","
+                + "\"uptimeMinutes\":" + uptimeMinutes + "}";
+    }
+
     private void handle(Socket socket) {
         try {
             socket.setSoTimeout(5000);
@@ -74,9 +101,11 @@ public class ServerService extends Service {
             String body;
             int status = 200;
             if ("/".equals(path)) {
-                body = "{\"service\":\"E.V. Server 1\",\"status\":\"online\"}";
+                body = "{\"service\":\"E.V. Server 2\",\"status\":\"online\"}";
             } else if ("/api/status".equals(path)) {
-                body = "{\"name\":\"E.V. Server 1\",\"status\":\"online\",\"apiVersion\":1}";
+                body = "{\"name\":\"E.V. Server 2\",\"status\":\"online\",\"apiVersion\":2}";
+            } else if ("/api/device".equals(path)) {
+                body = deviceInfoJson();
             } else {
                 status = 404;
                 body = "{\"error\":\"not_found\"}";
@@ -88,11 +117,11 @@ public class ServerService extends Service {
             byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
             OutputStream out = socket.getOutputStream();
             String reason = status == 200 ? "OK" : "Not Found";
-            String headers = "HTTP/1.1 " + status + " " + reason +
-                    "\r\nContent-Type: application/json; charset=utf-8" +
-                    "\r\nContent-Length: " + bytes.length +
-                    "\r\nConnection: close" +
-                    "\r\nAccess-Control-Allow-Origin: *\r\n\r\n";
+            String headers = "HTTP/1.1 " + status + " " + reason
+                    + "\r\nContent-Type: application/json; charset=utf-8"
+                    + "\r\nContent-Length: " + bytes.length
+                    + "\r\nConnection: close"
+                    + "\r\nAccess-Control-Allow-Origin: *\r\n\r\n";
             out.write(headers.getBytes(StandardCharsets.US_ASCII));
             out.write(bytes);
             out.flush();
