@@ -87,7 +87,8 @@ public class MainActivity extends Activity {
         refreshButton.setEnabled(false); status.setText("CHECKING HUB...");
         new Thread(() -> {
             try {
-                final String requestBase = base;\n                JSONArray array = new JSONArray(getText(requestBase + "/api/devices"));
+                final String requestBase = base;
+                JSONArray array = new JSONArray(getText(requestBase + "/api/devices"));
                 StringBuilder output = new StringBuilder();
                 int online = 0;
                 for (int i = 0; i < array.length(); i++) {
