@@ -18,3 +18,7 @@ This is an alpha system-integration foundation, not the completed operating-syst
 
 ## Build
 Open this directory as an Android Gradle project with Android Gradle Plugin 8.7.3 and JDK 17 or 21. Compile SDK 35 is configured. The GitHub Actions workflow installs Android platform-tools, Android 35 platform APIs and Build Tools 35.0.0 before building. It also runs the static E.V. J2 product/manifest integration checks.
+
+
+## ROM integration preflight
+The CI workflow also runs `../scripts/verify-ev-integration.py` from the repository root before building this APK. This checks the HOME activity registration and the product fragment's launcher replacement entries. Passing this check is static validation only; it does not replace a full ROM build or device test.
