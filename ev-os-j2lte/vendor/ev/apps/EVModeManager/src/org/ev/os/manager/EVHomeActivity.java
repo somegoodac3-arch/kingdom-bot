@@ -153,7 +153,7 @@ public final class EVHomeActivity extends Activity {
 
     private void renderServerDashboard() {
         TextView status = new TextView(this);
-        status.setText("LOCAL ASSISTANT\nServer Mode is active. Network control stays locked until secure device pairing is implemented.");
+        status.setText("LOCAL ASSISTANT\nServer Mode is a prototype switch only. The network server and remote control are not implemented yet.");
         status.setTextColor(0xffd0dceb);
         status.setTextSize(15);
         status.setPadding(dp(16), dp(18), dp(16), dp(18));
