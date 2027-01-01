@@ -22,3 +22,8 @@ Open this directory as an Android Gradle project with Android Gradle Plugin 8.7.
 
 ## ROM integration preflight
 The CI workflow also runs `../scripts/verify-ev-integration.py` from the repository root before building this APK. This checks the HOME activity registration and the product fragment's launcher replacement entries. Passing this check is static validation only; it does not replace a full ROM build or device test.
+
+
+## Server Mode status
+
+The current alpha Server Mode switch only stores the selected mode and displays a persistent foreground notification. It does **not** start a network server, expose remote control, or pair other devices. Those features remain unimplemented and must not be assumed available.
