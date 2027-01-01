@@ -3,6 +3,8 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 PROJECT="$ROOT/ev-os-j2lte"
+
+python3 "$PROJECT/scripts/verify-ev-integration.py"
 DEVICE_MK="$ROOT/device/samsung/j2lte/device.mk"
 MANIFEST_DIR="$ROOT/.repo/local_manifests"
 MANIFEST="$MANIFEST_DIR/j2lte.xml"
