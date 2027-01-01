@@ -1,27 +1,31 @@
 # E.V. OS J2 build status
 
-Updated: 2026-12-31
+Updated: 2027-01-01
 
 ## Completed in this branch
 
 - Pinned candidate Android 12.1 J2 device, common-tree and kernel source revisions.
 - Built the E.V. Mode Manager dashboard APK successfully in CI (run #16).
 - Implemented E.V. Home as a searchable app-grid launcher plus Server Mode dashboard.
-- Added Android 12 package visibility declarations for installed launcher apps.
-- Added product integration to remove Trebuchet and add EVModeManager.
-- Added an integration script that copies E.V. system sources, installs the local manifest, and appends the E.V. product fragment include to the pinned j2lte device.mk.
-- Added ROM build handoff notes and a separate ARM32 MindTheGapps 12.1 installation guide.
+- Android 12 package visibility declarations and HOME/DEFAULT launcher registration are included.
+- Added product integration intended to remove Trebuchet and add EVModeManager.
+- Fixed the integration script's first-run ordering: it now installs the pinned local manifest before checking whether the J2 device tree has synced. It is a two-stage script: run once to install the manifest, sync sources, then rerun to apply E.V. files and product integration.
+- Verified the updated integration script passes `bash -n`.
+- Updated build notes and vendor provenance notes. The pinned device/common trees' proprietary blob lists and extraction scripts were inspected; their historical source comments require compatibility verification against the Android 12.1 base.
+- E.V. Home launcher CI build #18 succeeded (run ID 53002797868); artifact was downloaded from GitHub Actions.
 
 ## Current CI
 
-- Dashboard build #16 succeeded. The refreshed launcher builds #17 and #18 are running.
+- Dashboard build #16 succeeded.
+- E.V. Home launcher build #18 succeeded.
 - Standalone APK builds are debug-signed and are not the full system ROM.
-- The new E.V. Home source has not yet been compiled inside a full LineageOS build.
+- E.V. Home has not yet been compiled inside a full LineageOS build or tested on the J2.
 
 ## Full ROM blockers
 
 - No complete LineageOS source sync or full ROM build has been run.
-- Exact proprietary vendor blobs have not been extracted and verified from the matching Android 12.1 base ROM.
+- The user's Dropbox base ROM archive has not yet been inspected byte-for-byte; the download link could not be materialized into the build workspace.
+- Exact proprietary vendor blobs have not been extracted and verified from the matching Android 12.1 base ROM. The device tree's J2 list and common-tree list contain legacy-source notes; neither alone proves compatibility.
 - The community repack patches have not been fully diffed against the pinned source revisions.
 - Trebuchet exclusion and E.V. HOME default selection must be verified in the final package list and on-device HOME resolver.
 - A suitable Linux build host with hundreds of GB free disk and substantial RAM is required; a standard GitHub-hosted runner is not sufficient for a full Android build.
