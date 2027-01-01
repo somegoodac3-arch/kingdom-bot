@@ -7,14 +7,23 @@ DEVICE_MK="$ROOT/device/samsung/j2lte/device.mk"
 MANIFEST_DIR="$ROOT/.repo/local_manifests"
 MANIFEST="$MANIFEST_DIR/j2lte.xml"
 
-if [[ ! -f "$DEVICE_MK" ]]; then
-  echo "Missing device tree: $DEVICE_MK" >&2
-  echo "Sync the pinned j2lte manifest before applying E.V. integration." >&2
+# Install the pinned device/common/kernel manifest BEFORE checking for the
+# device tree. This makes the first run useful in a fresh Lineage source tree.
+if [[ ! -d "$ROOT/.repo" ]]; then
+  echo "This is not an initialized Android repo checkout: $ROOT" >&2
+  echo "Initialize the LineageOS 19.1 source tree first, then rerun this script." >&2
   exit 1
 fi
 
 mkdir -p "$MANIFEST_DIR"
 cp "$PROJECT/local_manifests/j2lte.xml" "$MANIFEST"
+echo "Installed pinned J2 device, common and kernel manifest: $MANIFEST"
+
+if [[ ! -f "$DEVICE_MK" ]]; then
+  echo "The J2 device tree is not synced yet." >&2
+  echo "Next step: run 'repo sync -c' from the Android source root, then rerun this script." >&2
+  exit 2
+fi
 
 mkdir -p "$ROOT/vendor/ev/apps/EVModeManager/src/org/ev/os/manager"
 mkdir -p "$ROOT/vendor/ev/product"
@@ -29,5 +38,5 @@ if ! grep -Fq "$INCLUDE" "$DEVICE_MK"; then
 fi
 
 echo "E.V. OS sources integrated."
-echo "Next: repo sync -c; source build/envsetup.sh; lunch lineage_j2lte-userdebug"
+echo "Next: source build/envsetup.sh; lunch lineage_j2lte-userdebug"
 echo "Build: mka bacon"
