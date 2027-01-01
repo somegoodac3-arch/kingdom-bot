@@ -27,9 +27,9 @@ Allow the device/common dependency manifests to resolve their remaining reposito
 
 ## Proprietary vendor blobs — unresolved
 
-The public Exynos3475 vendor repository currently exposes an older Lineage 17.1 default branch, not a verified Android 12.1 vendor branch. Do **not** use that as if it were proven compatible.
+The pinned J2 device tree's `proprietary-files.txt` lists two device-specific blobs (camera and sensors); its comments attribute their source to stock J2 Android L. The pinned universal3475 common tree lists a much larger set of common blobs, with its comments attributing unpinned files to an SM-A510F Nougat build. Its `extract-files.sh` also applies binary compatibility patches to RIL, GPS and camera libraries. These historical source notes are not proof that every blob is compatible with this Android 12.1 ROM.
 
-The correct vendor files must be obtained from the exact working Android 12.1 ROM build or a verified matching dump, using the device tree's proprietary file list and extraction script. The user's Dropbox archive has the same filename and reported size as the public ROM release, but its bytes have not been inspected here. No proprietary blobs are copied into this repository.
+The exact working Android 12.1 ROM or a verified matching running build must be inspected first. Then compare the extracted files against both pinned `proprietary-files.txt` lists, check required paths and ELF architecture/dependencies, and run the upstream extraction scripts so their documented patches and makefiles are applied. Do not blindly substitute Android 9 blobs or the old public Lineage 17.1 vendor repository. The user's Dropbox archive has the expected filename and reported size, but its bytes have not been inspected here. No proprietary blobs are copied into this repository.
 
 ## Repack-specific patches
 
