@@ -56,8 +56,8 @@ public final class MainActivity extends Activity {
                 server ? 0xff6ee7b7 : 0xff93c5fd, true);
         modeCard.addView(modeTitle);
         TextView modeInfo = text(server
-                ? "The E.V. background service is running. Network control stays locked until secure pairing is implemented."
-                : "Your phone is in regular Android mode. E.V. background services are stopped.",
+                ? "The E.V. mode flag is enabled. The network server is not implemented yet; remote control remains disabled."
+                : "Normal mode is selected. No E.V. server process is running.",
                 14, 0xffd2dbea, false);
         modeInfo.setPadding(0, dp(8), 0, dp(12));
         modeCard.addView(modeInfo);
