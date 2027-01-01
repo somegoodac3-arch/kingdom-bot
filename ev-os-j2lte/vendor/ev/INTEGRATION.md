@@ -6,10 +6,10 @@ This repository stores the Soong module at `apps/EVModeManager`. Copy the conten
 vendor/ev/apps/EVModeManager/
 ```
 
-Copy `product/ev_j2lte.mk` to `vendor/ev/ev_j2lte.mk`, then include it from the J2 product makefile after the base LineageOS product is defined:
+Copy `product/ev_j2lte.mk` to `vendor/ev/product/ev_j2lte.mk`, then include it from the J2 device makefile after the base LineageOS product is defined:
 
 ```make
-$(call inherit-product, vendor/ev/ev_j2lte.mk)
+$(call inherit-product, vendor/ev/product/ev_j2lte.mk)
 ```
 
 The product fragment adds the Soong namespace and `EVModeManager` to `PRODUCT_PACKAGES`. Soong builds the Java sources as a platform-signed privileged product app.
@@ -26,7 +26,7 @@ The product fragment adds the Soong namespace and `EVModeManager` to `PRODUCT_PA
 
 ## Default home selection
 
-The app is registered as a HOME candidate. It is not forcibly made the default launcher by this alpha integration; the default HOME role must be selected by the user or configured in the product after the device's default-home policy is verified. This avoids silently taking over the user's home screen during early testing.
+The app registers an Android HOME intent. The product fragment removes Trebuchet and adds EVModeManager, intending E.V. Home to be the sole HOME candidate. Verify package-list behavior and HOME resolution in a complete ROM build before flashing.
 
 ## Important scope
 
