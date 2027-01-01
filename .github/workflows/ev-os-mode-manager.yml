@@ -26,6 +26,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Verify E.V. J2 ROM integration
+        run: python3 ev-os-j2lte/scripts/verify-ev-integration.py
       - name: Build debug APK
         working-directory: ev-os-j2lte/ev-mode-manager
         run: gradle --no-daemon assembleDebug
