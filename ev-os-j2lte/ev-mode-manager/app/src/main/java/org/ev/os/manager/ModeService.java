@@ -36,8 +36,8 @@ public final class ModeService extends Service {
                 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
         Notification notification = builder
                 .setSmallIcon(android.R.drawable.stat_sys_upload_done)
-                .setContentTitle("E.V. Server Mode active")
-                .setContentText("Local services are running; remote control is not enabled.")
+                .setContentTitle("E.V. Mode prototype enabled")
+                .setContentText("Mode flag is on; no network server is running yet.")
                 .setOngoing(true)
                 .build();
         startForeground(41, notification);
